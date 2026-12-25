@@ -43,8 +43,7 @@ O Rust instalado pelo `rustup` tem de estar no `PATH`: `export PATH="$HOME/.carg
 ## Compilar
 | Comando | Resultado |
 | --- | --- |
-| `npm run app:build` | `src-tauri/target/release/bundle/macos/FlowDesk.app` (arquitetura deste Mac) |
-| `npm run app:build:universal` | `src-tauri/target/universal-apple-darwin/release/bundle/macos/FlowDesk.app` (Apple Silicon e Intel) |
+| `npm run app:build` | `src-tauri/target/universal-apple-darwin/release/bundle/macos/FlowDesk.app` (Apple Silicon e Intel) |
 
 A assinatura é local (ad hoc). A app **não** está assinada com um certificado Apple Developer nem notarizada: noutro Mac, o macOS vai bloqueá-la.
 
