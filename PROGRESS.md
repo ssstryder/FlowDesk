@@ -48,7 +48,7 @@ A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é vá
 ## Implementado, por verificar à mão
 - Arranque automático com o Mac e faixa das notificações no ecrã.
 - Chave no Porta-chaves real e qualquer pedido real à Gemini. O modelo `gemini-3.5-flash-lite` consta da documentação da Google.
-- Pedidos de permissão do macOS para Secretária, Documentos e Transferências reais.
+- Pedidos de permissão do macOS para Ambiente de trabalho, Documentos e Transferências reais.
 - Execução num Mac Intel.
 
 ## Decisões técnicas

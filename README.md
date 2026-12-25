@@ -18,7 +18,7 @@ Estado real do projeto: [PROGRESS.md](PROGRESS.md).
 4. Em **Mapa do disco**, analisa a pasta pessoal, o disco ou outra pasta. O separador **Onde limpar** junta caches, instaladores antigos e outros candidatos.
 5. Em **Definições → Dados** escolhes a frequência e a pasta das cópias de segurança.
 
-O macOS pede autorização na primeira leitura da Secretária, dos Documentos e das Transferências. Para o mapa incluir pastas protegidas, autoriza o FlowDesk em Definições do Sistema → Privacidade e Segurança → Acesso Total ao Disco.
+O macOS pede autorização na primeira leitura do Ambiente de trabalho, dos Documentos e das Transferências. Para o mapa incluir pastas protegidas, autoriza o FlowDesk em Definições do Sistema → Privacidade e Segurança → Acesso Total ao Disco.
 
 ## Ligar o Gemini (opcional)
 1. Cria uma chave em [Google AI Studio](https://aistudio.google.com/apikey).

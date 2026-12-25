@@ -496,7 +496,7 @@
       "watch": "Monitorização"
     },
     "kinds": {
-      "desktop": "Secretária",
+      "desktop": "Ambiente de trabalho",
       "downloads": "Transferências",
       "documents": "Documentos",
       "pictures": "Imagens",
@@ -1687,7 +1687,7 @@
     "permissions": {
       "nav": "Permissões",
       "title": "O macOS pode pedir-te autorização",
-      "body": "O sistema protege pastas como a Secretária, os Documentos e as Transferências.",
+      "body": "O sistema protege pastas como o Ambiente de trabalho, os Documentos e as Transferências.",
       "ask": "O macOS mostra um pedido quando o FlowDesk lê uma dessas pastas pela primeira vez.",
       "allow": "Escolhe Permitir para o FlowDesk poder ler e mover ficheiros nessa pasta.",
       "later": "Podes mudar isto nas Definições do Sistema, em Privacidade e Segurança, Ficheiros e Pastas."
