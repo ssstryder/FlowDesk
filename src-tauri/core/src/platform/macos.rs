@@ -77,6 +77,14 @@ pub struct MacOs;
 struct Keychain;
 const ERR_ITEM_NOT_FOUND: i32 = -25300;
 impl SecretStore for Keychain {
+    fn has(&self, account: &str) -> Result<bool> {
+        use security_framework::item::{ItemClass, ItemSearchOptions};
+        match ItemSearchOptions::new().class(ItemClass::generic_password()).service(KEYCHAIN_SERVICE).account(account).load_attributes(true).search() {
+            Ok(v) => Ok(!v.is_empty()),
+            Err(e) if e.code() == ERR_ITEM_NOT_FOUND => Ok(false),
+            Err(e) => err("keychain_error", e),
+        }
+    }
     fn get(&self, account: &str) -> Result<Option<String>> {
         match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, account) {
             Ok(b) => Ok(String::from_utf8(b).ok()),

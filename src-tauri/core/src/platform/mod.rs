@@ -69,6 +69,8 @@ pub struct VolumeInfo {
 }
 
 pub trait SecretStore: Send + Sync {
+    /// Diz se existe, sem ler o conteúdo: ler pode levar o sistema a pedir a palavra-passe.
+    fn has(&self, account: &str) -> Result<bool>;
     fn get(&self, account: &str) -> Result<Option<String>>;
     fn set(&self, account: &str, secret: &str) -> Result<()>;
     fn delete(&self, account: &str) -> Result<()>;

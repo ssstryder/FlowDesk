@@ -5,6 +5,9 @@ use crate::errors::{AppError, err};
 pub struct Unsupported;
 struct NoSecrets;
 impl SecretStore for NoSecrets {
+    fn has(&self, _: &str) -> Result<bool> {
+        Ok(false)
+    }
     fn get(&self, _: &str) -> Result<Option<String>> {
         Ok(None)
     }

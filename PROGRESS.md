@@ -14,13 +14,13 @@ Atualizado em 2026-12-25. Só consta como verificado o que foi realmente executa
 | Distribuição assinada e Windows | Por fazer |
 
 ## Verificado por testes automáticos
-190 testes, mais tipos, lint e formatação sem avisos.
+192 testes, mais tipos, lint e formatação sem avisos.
 
 | Conjunto | Testes |
 | --- | --- |
 | Movimentação segura, incluindo dois volumes reais e disco cheio | 14 |
 | Organização, regras, destinos, anulação e recuperação após interrupção | 18 |
-| Gemini: privacidade, limites, falhas e respostas hostis | 10 |
+| Gemini: privacidade, limites, falhas e respostas hostis | 12 |
 | Índice, duplicados, pesquisa, arquivos, relatórios, backups, monitorização | 14 |
 | Regressões da revisão de segurança | 10 |
 | Semelhantes, duração, pasta dos backups, mapa do disco e Lixo | 7 |
@@ -79,6 +79,7 @@ A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é vá
 - O undo após religar um disco foi testado por simulação, não com um disco externo físico.
 - Cancelar uma cópia grande entre discos não interrompe a gravação final, por isso pode demorar um momento.
 - Cores de destaque personalizadas muito claras têm pouco contraste no tema claro.
+- Sem certificado Apple, cada compilação nova é outra app para o Porta-chaves: o macOS pede a palavra-passe uma vez, no primeiro uso da Gemini.
 - A confirmação nativa do nível 3 da Gemini foi testada na lógica, não à mão.
 - A biblioteca de datas `chrono` deixou de ser mantida (RUSTSEC-2026-0543). Não tem falhas conhecidas nem versão que a substitua.
 

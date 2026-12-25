@@ -12,12 +12,22 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Default)]
-pub struct Memory(Mutex<HashMap<String, String>>);
+pub struct Memory(Mutex<HashMap<String, String>>, pub AtomicUsize, pub AtomicBool);
 impl SecretStore for Memory {
+    fn has(&self, a: &str) -> Result<bool> {
+        Ok(self.0.lock().contains_key(a))
+    }
+    /// Conta as leituras; cada uma demora, como quando o macOS pede a palavra-passe.
     fn get(&self, a: &str) -> Result<Option<String>> {
+        self.1.fetch_add(1, SeqCst);
+        std::thread::sleep(Duration::from_millis(20));
+        if self.2.load(SeqCst) {
+            return Err(AppError::new("keychain_error", "recusado"));
+        }
         Ok(self.0.lock().get(a).cloned())
     }
     fn set(&self, a: &str, s: &str) -> Result<()> {
@@ -34,7 +44,7 @@ impl SecretStore for Memory {
 pub struct TestPlatform {
     real: Arc<dyn Platform>,
     home: PathBuf,
-    secrets: Arc<Memory>,
+    pub secrets: Arc<Memory>,
     pub busy: Mutex<HashSet<PathBuf>>,
     pub force_copy: Mutex<bool>,
 }

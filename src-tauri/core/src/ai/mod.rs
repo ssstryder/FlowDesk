@@ -44,6 +44,8 @@ struct State {
 pub struct AiService {
     transport: Arc<dyn Transport>,
     state: Mutex<State>,
+    /// Uma leitura da chave de cada vez: cada uma pode abrir um pedido de palavra-passe do sistema.
+    reading: Mutex<()>,
     /// Espera base entre tentativas (zero nos testes).
     pub backoff: Duration,
 }
@@ -78,16 +80,34 @@ fn today() -> String {
 
 impl AiService {
     pub fn new(transport: Arc<dyn Transport>) -> Self {
-        Self { transport, state: Mutex::default(), backoff: Duration::from_millis(800) }
+        Self { transport, state: Mutex::default(), reading: Mutex::default(), backoff: Duration::from_millis(800) }
     }
 
+    /// Lê a chave na primeira utilização da Gemini e guarda-a só em memória.
     fn key(&self, e: &Engine) -> Result<Option<String>> {
         if let Some(k) = &self.state.lock().key {
             return Ok(k.clone());
         }
-        let k = e.platform.secrets().get(account(e))?;
-        self.state.lock().key = Some(k.clone());
-        Ok(k)
+        let _one = self.reading.lock();
+        if let Some(k) = &self.state.lock().key {
+            return Ok(k.clone());
+        }
+        let r = e.platform.secrets().get(account(e));
+        let mut st = self.state.lock();
+        match r {
+            // Se a chave mudou durante a leitura, vale a nova.
+            Ok(k) => Ok(st.key.get_or_insert(k).clone()),
+            Err(x) => {
+                st.last_error = Some(x.clone());
+                Err(x)
+            }
+        }
+    }
+    fn has_key(&self, e: &Engine) -> Result<bool> {
+        if let Some(k) = &self.state.lock().key {
+            return Ok(k.is_some());
+        }
+        e.platform.secrets().has(account(e))
     }
     pub fn set_key(&self, e: &Engine, key: &str) -> Result<()> {
         let key = key.trim();
@@ -116,8 +136,8 @@ impl AiService {
 
     pub fn status(&self, e: &Engine) -> Result<AiStatus> {
         let s = e.settings();
-        let (has_key, key_err) = match self.key(e) {
-            Ok(k) => (k.is_some(), None),
+        let (has_key, key_err) = match self.has_key(e) {
+            Ok(k) => (k, None),
             Err(x) => (false, Some(x)),
         };
         let (today, month) = Self::counts(e)?;
@@ -217,6 +237,8 @@ impl AiService {
     fn request(&self, e: &Engine, s: &Settings, body: &Value, cancelled: &dyn Fn() -> Result<()>, fresh: &dyn Fn() -> Result<()>) -> Result<Value> {
         let url = format!("{BASE}/models/{}:generateContent", s.ai.model);
         let mut attempt = 0;
+        // Antes de contar o pedido: o utilizador pode recusar o acesso ao Porta-chaves.
+        self.key(e)?;
         loop {
             self.reserve(e, s, cancelled)?;
             fresh()?;
@@ -270,8 +292,10 @@ impl AiService {
     ) -> Result<(HashMap<PathBuf, Verdict>, u32, Option<AppError>)> {
         let mut out = HashMap::new();
         let mut requests = 0;
-        if self.key(e)?.is_none() {
-            return Ok((out, 0, Some(AppError::code("ai_no_key"))));
+        match self.has_key(e) {
+            Ok(true) => {}
+            Ok(false) => return Ok((out, 0, Some(AppError::code("ai_no_key")))),
+            Err(x) => return Ok((out, 0, Some(x))),
         }
         let allowed: Vec<String> = e.categories()?.into_iter().map(|c| c.id).filter(|c| c != categories::UNKNOWN).collect();
         // Deduplica: ficheiros com a mesma chave partilham um só pedido.

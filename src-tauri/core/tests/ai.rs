@@ -3,6 +3,7 @@ mod common;
 use common::*;
 use flowdesk_core::errors::AppError;
 use std::sync::Arc;
+use std::sync::atomic::Ordering::SeqCst;
 
 const KEY: &str = "chave-de-teste-0000000000000000";
 
@@ -197,4 +198,47 @@ fn suggestions_respect_protected_categories() {
     let i = item(&plan, "coisa.xyz123");
     assert_eq!((i.status.as_str(), i.reason.code.as_str()), ("protected", "profile"));
     assert_eq!(e.organize(&l).moved, 0);
+}
+
+#[test]
+fn the_key_is_only_read_when_gemini_is_used_and_only_once() {
+    let (e, l) = setup(Mock::new(|b| answer(b, "documents.work", 0.93)), 1);
+    let e = e.restart();
+    let reads = || e.platform.secrets.1.load(SeqCst);
+    let before = reads();
+    // O que a app pede ao abrir, tudo ao mesmo tempo.
+    std::thread::scope(|s| {
+        for _ in 0..5 {
+            s.spawn(|| {
+                assert!(e.engine.ai.status(&e.engine).unwrap().has_key);
+                e.engine.dashboard().unwrap();
+            });
+        }
+    });
+    e.simulate(&l);
+    assert_eq!(reads(), before, "sem nada para enviar, não se lê a chave");
+    std::thread::scope(|s| {
+        for _ in 0..5 {
+            s.spawn(|| e.engine.ai.models(&e.engine).ok());
+        }
+    });
+    e.file("in/coisa.xyz123", "x");
+    assert_eq!(e.simulate(&l).ai_requests, 1);
+    assert_eq!(reads(), before + 1);
+}
+
+#[test]
+fn refusing_keychain_access_does_not_stop_the_simulation() {
+    let (e, l) = setup(Mock::new(|b| answer(b, "documents.work", 0.93)), 1);
+    let e = e.restart();
+    e.platform.secrets.2.store(true, SeqCst);
+    e.file("in/coisa.xyz123", "x");
+    e.file("in/a.mp3", "a");
+    let before = e.platform.secrets.1.load(SeqCst);
+    let p = e.simulate(&l);
+    assert_eq!(item(&p, "a.mp3").status, "move");
+    assert!(e.mock.sent.lock().is_empty());
+    assert_eq!(e.platform.secrets.1.load(SeqCst), before + 1, "um só pedido por simulação");
+    let st = e.engine.ai.status(&e.engine).unwrap();
+    assert!((st.state.as_str(), st.today) == ("error", 0) && st.last_error.unwrap().is("keychain_error"));
 }

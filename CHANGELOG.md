@@ -26,6 +26,7 @@
 - Cópias grandes entre discos mostram o progresso e podem ser canceladas.
 - Painel e armazenamento cerca de três vezes mais rápidos com 300 000 ficheiros.
 - Erros de carregamento deixam de aparecer como listas vazias; campos e horários inválidos são assinalados.
+- Abrir a app já não faz o macOS pedir a palavra-passe várias vezes: a chave da Gemini só é lida quando é usada.
 - Contraste do tema claro corrigido em todos os destaques.
 - Tabelas legíveis em janelas estreitas, histórico completo e erros de carregamento visíveis.
 
