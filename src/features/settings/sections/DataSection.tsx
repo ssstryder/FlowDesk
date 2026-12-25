@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { useSettings } from "@/hooks/useSettings";
 import { NumberRow, SelectRow, SwitchRow } from "../SettingRows";
 import { Backups } from "./Backups";
+import { BackupFolderRow } from "./BackupFolderRow";
 import { ClearData } from "./ClearData";
 import { ImportExport } from "./ImportExport";
 
@@ -31,6 +32,7 @@ export function DataSection() {
           max={60}
           onChange={(backupRetention) => patch("data", { backupRetention })}
         />
+        <BackupFolderRow />
       </Card>
       <Backups />
       <ImportExport />

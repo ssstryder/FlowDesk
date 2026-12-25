@@ -84,6 +84,8 @@ pub trait Platform: Send + Sync {
     fn quick_look(&self, path: &Path) -> Result<()>;
     /// Miniatura PNG gerada pelo sistema, dentro de `tmp`.
     fn thumbnail(&self, path: &Path, tmp: &Path) -> Option<Vec<u8>>;
+    /// Envia para o Lixo do sistema, de onde o utilizador pode repor. Nunca elimina.
+    fn trash(&self, path: &Path) -> Result<()>;
     fn open_privacy_settings(&self) -> Result<()>;
     fn on_battery(&self) -> Option<bool>;
     fn os_version(&self) -> String;

@@ -26,6 +26,7 @@ export const createAppRouter = () =>
             { path: "/organize", ...page(() => import("@/features/organize/OrganizePage")) },
             { path: "/locations", ...page(() => import("@/features/locations/LocationsPage")) },
             { path: "/search", ...page(() => import("@/features/search/SearchPage")) },
+            { path: "/space", ...page(() => import("@/features/space/SpacePage")) },
             { path: "/storage", ...page(() => import("@/features/storage/StoragePage")) },
             { path: "/duplicates", ...page(() => import("@/features/duplicates/DuplicatesPage")) },
             { path: "/old-files", ...page(() => import("@/features/old-files/OldFilesPage")) },

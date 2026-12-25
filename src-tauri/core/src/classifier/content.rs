@@ -17,7 +17,7 @@ pub struct Extracted {
 }
 
 /// Corre a análise numa thread própria: um ficheiro malformado pode falhar ou demorar sem afetar a aplicação.
-fn guarded<T: Send + 'static>(f: impl FnOnce() -> Option<T> + Send + 'static) -> Option<T> {
+pub(crate) fn guarded<T: Send + 'static>(f: impl FnOnce() -> Option<T> + Send + 'static) -> Option<T> {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
         .name("fd-extract".into())
@@ -54,6 +54,7 @@ pub fn extract(path: &Path, ext: &str, size: u64) -> Option<Extracted> {
         "xlsx" => guarded(move || office(&p, &["xl/sharedStrings.xml"])),
         "odt" | "ods" | "odp" => guarded(move || office(&p, &["content.xml"])),
         "jpg" | "jpeg" | "tif" | "tiff" | "heic" | "heif" | "png" | "webp" => guarded(move || exif(&p)),
+        "mp4" | "m4v" | "mov" | "m4a" | "3gp" | "mkv" | "webm" | "avi" => guarded(move || super::media::read(&p)),
         e if is_text(e) => read_text(path, TEXT_LIMIT).map(|(text, _)| Extracted { text, ..Default::default() }),
         _ => None,
     }

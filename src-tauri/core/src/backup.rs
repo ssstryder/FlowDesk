@@ -12,6 +12,8 @@ const FORMAT: u32 = 1;
 
 crate::ipc! {
     struct BackupInfo { id: String, path: String, created_at: String, size: u64, valid: bool, schema_version: i64, automatic: bool }
+    /// `available` é falso quando a pasta escolhida desapareceu, por exemplo com um disco externo desligado.
+    struct BackupFolder { path: String, custom: bool, available: bool }
     struct ImportPreview { token: String, format_version: u32, rules: usize, categories: usize, profiles: usize, locations: usize, has_settings: bool, new_locations: Vec<String>, kept_locations: Vec<String>, new_destinations: Vec<String>, warnings: Vec<String> }
     struct ExportedLocation { name: String, path: String, icon: String, settings: LocationSettings, #[serde(default)] id: String }
     struct ExportedMapping { extension: String, category_id: String, ignored: bool, protected: bool, local_content: bool, ai_allowed: bool }
@@ -42,16 +44,66 @@ impl Engine {
     fn backup_dir(&self) -> PathBuf {
         self.data_dir.join("backups")
     }
+    /// Pasta escolhida no seletor nativo. Fica fora das definições exportáveis: um ficheiro importado não a pode mudar.
+    pub(crate) fn custom_backup_dir(&self) -> Option<PathBuf> {
+        self.db.get_setting::<String>("backup_dir").ok().flatten().map(PathBuf::from)
+    }
+    pub fn backup_folder(&self) -> BackupFolder {
+        match self.custom_backup_dir() {
+            Some(p) => BackupFolder { available: real_dir(&p), path: p.to_string_lossy().into(), custom: true },
+            None => BackupFolder { path: self.backup_dir().to_string_lossy().into(), custom: false, available: true },
+        }
+    }
+    /// Os backups manuais e automáticos passam a ser criados numa subpasta própria da pasta escolhida. Os anteriores ficam onde estão.
+    pub fn set_backup_folder(&self, picked: Option<&Path>) -> Result<BackupFolder> {
+        let Some(picked) = picked else {
+            self.db.lock().execute("DELETE FROM app_settings WHERE key='backup_dir'", [])?;
+            self.changed("backups");
+            return Ok(self.backup_folder());
+        };
+        let real = std::fs::canonicalize(picked)?;
+        let own = [&self.data_dir, &self.log_dir].iter().any(|d| real.starts_with(d));
+        let system = self.platform.critical_dirs().iter().any(|c| real.starts_with(c)) && !real.to_string_lossy().contains("/Library/Mobile Documents/com~apple~CloudDocs");
+        if !real.is_dir() || own || system {
+            return err("path_forbidden", "pasta de backups");
+        }
+        let dir = if real.file_name().is_some_and(|n| n == BACKUP_FOLDER) { real } else { real.join(BACKUP_FOLDER) };
+        match std::fs::create_dir(&dir) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e.into()),
+            _ if !real_dir(&dir) => return err("path_forbidden", "pasta de backups"),
+            _ => {}
+        }
+        // Confirma já que é possível escrever ali, em vez de falhar no primeiro backup.
+        let probe = dir.join(format!(".flowdesk-{}", new_id()));
+        std::fs::OpenOptions::new().write(true).create_new(true).open(&probe)?;
+        std::fs::remove_file(&probe)?;
+        self.db.set_setting("backup_dir", &dir.to_string_lossy())?;
+        self.changed("backups");
+        Ok(self.backup_folder())
+    }
     fn backup_path(&self, id: &str) -> Result<PathBuf> {
         if !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
             return err("path_invalid", "backup");
         }
-        let p = self.backup_dir().join(format!("{id}.db"));
-        if p.is_file() { Ok(p) } else { Err(AppError::code("not_found")) }
+        let inside = self.backup_dir().join(format!("{id}.db"));
+        let custom = self.custom_backup_dir().filter(|d| ours(id) && real_dir(d)).map(|d| d.join(format!("{id}.db")));
+        [Some(inside), custom].into_iter().flatten().find(|p| p.symlink_metadata().is_ok_and(|m| m.is_file())).ok_or_else(|| AppError::code("not_found"))
     }
     pub fn backup_now(&self, kind: &str) -> Result<BackupInfo> {
         let id = format!("{}-{kind}", chrono::Utc::now().format("%Y%m%dT%H%M%S%3f"));
-        let p = self.backup_dir().join(format!("{id}.db"));
+        // As cópias de segurança internas (antes de restaurar, importar ou limpar) nunca dependem de um disco externo.
+        let dir = match self.custom_backup_dir() {
+            Some(d) if kind == "manual" || kind == "auto" => match real_dir(&d) {
+                true => d,
+                false if kind == "manual" => return err("backup_folder_missing", d.display()),
+                false => {
+                    tracing::warn!("pasta de backups indisponível: a cópia automática fica na pasta interna");
+                    self.backup_dir()
+                }
+            },
+            _ => self.backup_dir(),
+        };
+        let p = dir.join(format!("{id}.db"));
         self.db.backup_to(&p)?;
         let i = inspect(&p)?;
         if !i.valid {
@@ -61,10 +113,19 @@ impl Engine {
         Ok(i)
     }
     pub fn backups(&self) -> Result<Vec<BackupInfo>> {
-        let mut v: Vec<BackupInfo> =
-            std::fs::read_dir(self.backup_dir())?.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "db")).filter_map(|f| inspect(&f.path()).ok()).collect();
+        let is_db = |f: &std::fs::DirEntry| f.path().extension().is_some_and(|x| x == "db") && f.file_type().is_ok_and(|t| t.is_file());
+        let mut files: Vec<PathBuf> = std::fs::read_dir(self.backup_dir())?.flatten().filter(is_db).map(|f| f.path()).collect();
+        // Na pasta do utilizador só contam os ficheiros com o nome que o FlowDesk dá aos seus backups.
+        if let Some(d) = self.custom_backup_dir().filter(|d| real_dir(d)) {
+            let found = std::fs::read_dir(d).into_iter().flatten().flatten().filter(is_db).map(|f| f.path());
+            files.extend(found.filter(|p| p.file_stem().is_some_and(|s| ours(&s.to_string_lossy()))));
+        }
+        let mut v: Vec<BackupInfo> = files.iter().filter_map(|p| inspect(p).ok()).collect();
         v.sort_by(|a, b| b.id.cmp(&a.id));
         Ok(v)
+    }
+    pub fn reveal_backup(&self, id: &str) -> Result<()> {
+        self.platform.reveal(&self.backup_path(id)?)
     }
     pub fn delete_backup(&self, id: &str) -> Result<()> {
         std::fs::remove_file(self.backup_path(id)?)?;
@@ -79,7 +140,13 @@ impl Engine {
             return Err(AppError::code("backup_invalid"));
         }
         self.backup_now("prerestore")?;
+        let folder: Option<String> = self.db.get_setting("backup_dir")?;
         self.db.restore_from(&p)?;
+        // A pasta de backups é uma escolha deste Mac, não faz parte do que se repõe.
+        match folder {
+            Some(f) => self.db.set_setting("backup_dir", &f)?,
+            None => drop(self.db.lock().execute("DELETE FROM app_settings WHERE key='backup_dir'", [])?),
+        }
         self.db.set_setting("monitoring_paused", &true)?;
         self.seed_catalog()?;
         self.reload_settings()?;
@@ -295,8 +362,7 @@ impl Engine {
     pub fn clear_data(&self, target: &str) -> Result<()> {
         let _all = ["index", "history", "factory"].contains(&target).then(|| self.tasks.exclusive()).transpose()?;
         const HISTORY: &str = "DELETE FROM operation_journal; DELETE FROM file_operations; DELETE FROM organization_sessions;";
-        const INDEX: &str =
-            "DELETE FROM file_index; DELETE FROM duplicate_entries; DELETE FROM duplicate_groups; UPDATE locations SET file_count=0,total_size=0,last_scan_at=NULL;";
+        const INDEX: &str = "DELETE FROM file_index; DELETE FROM duplicate_entries; DELETE FROM duplicate_groups; DELETE FROM similar_entries; DELETE FROM similar_groups; DELETE FROM file_signatures; UPDATE locations SET file_count=0,total_size=0,last_scan_at=NULL;";
         let run = |sql: &str| self.db.tx(|t| Ok(t.execute_batch(sql)?));
         match target {
             "cache" => run("DELETE FROM classification_cache; DELETE FROM search_history;")?,
@@ -325,6 +391,15 @@ impl Engine {
         self.changed_all();
         Ok(())
     }
+}
+const BACKUP_FOLDER: &str = "FlowDesk Backups";
+fn real_dir(p: &Path) -> bool {
+    p.symlink_metadata().is_ok_and(|m| m.is_dir())
+}
+/// `20261225T101112345-auto`
+fn ours(id: &str) -> bool {
+    id.split_once('-')
+        .is_some_and(|(d, k)| d.len() == 18 && d.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'T' } else { b.is_ascii_digit() }) && matches!(k, "manual" | "auto"))
 }
 fn input(r: Rule) -> RuleInput {
     RuleInput {

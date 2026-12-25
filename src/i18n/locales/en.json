@@ -107,7 +107,11 @@
     "plan_expired": "This simulation has expired. Run it again.",
     "unsupported": "This operation isn’t supported.",
     "interrupted": "The operation was interrupted.",
-    "internal": "Internal error."
+    "internal": "Internal error.",
+    "path_forbidden": "FlowDesk can't use this folder or file.",
+    "scan_expired": "This scan is no longer available. Scan again.",
+    "trash_failed": "macOS couldn't move the item to the Trash.",
+    "backup_folder_missing": "The backup folder isn't available. Connect the disk or choose another folder."
   },
   "reasons": {
     "rule_match": "Rule “{{rule}}”",
@@ -167,7 +171,8 @@
       "hashing": "Hashing",
       "comparing": "Comparing",
       "saving": "Saving",
-      "done": "Finished"
+      "done": "Finished",
+      "reading": "Reading files"
     },
     "kind": {
       "scan": "Scan",
@@ -179,7 +184,9 @@
       "aiClassify": "Gemini classification",
       "backup": "Backup",
       "recovery": "Recovery",
-      "export": "Export"
+      "export": "Export",
+      "similar": "Similar file search",
+      "space": "Disk scan"
     },
     "state": {
       "queued": "Queued",
@@ -340,7 +347,8 @@
       "automation": "Automation",
       "management": "Management",
       "system": "System"
-    }
+    },
+    "space": "Disk map"
   },
   "top": {
     "sidebar": "Toggle sidebar",
@@ -404,7 +412,8 @@
       "taken": "Taken",
       "width": "Width",
       "height": "Height",
-      "comment": "Comment"
+      "comment": "Comment",
+      "duration": "Duration"
     }
   },
   "files": {
@@ -1015,7 +1024,10 @@
     "emptyBody": "There are no exact copies in your locations.",
     "group": "{{n}} copies of {{size}}",
     "reclaimable": "Up to {{size}} reclaimable",
-    "hardLink": "Hard link, uses no extra space"
+    "hardLink": "Hard link, uses no extra space",
+    "view": "Search type",
+    "exact": "Exact copies",
+    "similarTab": "Similar"
   },
   "oldFiles": {
     "intro": "Files that haven’t changed in a long time. You decide what to do with them.",
@@ -1492,7 +1504,14 @@
           "warning": "Settings, locations, rules, custom categories, profiles, reports, notifications, history and the Gemini key are deleted.",
           "action": "Reset everything"
         }
-      }
+      },
+      "folder": "Backup folder",
+      "folderHint": "Manual and automatic backups are kept here. Emergency ones always stay in the app folder.",
+      "folderPick": "Choose folder",
+      "folderReset": "Use the default",
+      "folderChanged": "Backup folder changed",
+      "folderMissing": "Folder unavailable",
+      "folderMissingHint": "Automatic backups stay in the app folder until it is back."
     },
     "advanced": {
       "logs": "Logs",
@@ -1710,6 +1729,107 @@
       "aiOff": "Off",
       "monitoringOff": "Off",
       "next": "FlowDesk hasn’t moved anything. Start by simulating a folder to see what would happen."
+    }
+  },
+  "similar": {
+    "intro": "Finds images that look the same, documents with nearly the same text and versions of the same file.",
+    "run": "Find similar files",
+    "running": "Searching",
+    "never": "You haven't searched for similar files yet",
+    "neverBody": "The search reads the files on your Mac and compares them. Nothing is changed or sent.",
+    "groups": "Groups",
+    "files": "Similar files",
+    "lastRun": "Last search",
+    "notEqual": "Similar isn't identical",
+    "notEqualBody": "These files have differences. Compare them before deciding what to do. Exact copies are in the other tab.",
+    "empty": "No similar files",
+    "emptyBody": "There are no similar files in your locations.",
+    "image": "Images that look the same",
+    "text": "Documents with similar text",
+    "name": "Versions with the same name",
+    "nameHint": "Only the name was compared",
+    "reference": "Reference",
+    "score": "{{value}} similar"
+  },
+  "space": {
+    "intro": "See what is taking up space, where it is and what you can clean.",
+    "scan": "Scan",
+    "scanAgain": "Scan again",
+    "home": "Home folder",
+    "disk": "Entire disk",
+    "pick": "Choose folder",
+    "never": "Find out what fills your disk",
+    "neverBody": "The scan only reads names and sizes. macOS may ask for access to some folders; if you decline, FlowDesk skips them.",
+    "scanning": "Scanning the disk",
+    "scanned_one": "{{n}} file read",
+    "scanned_many": "{{n}} files read",
+    "scanned_other": "{{n}} files read",
+    "size": "Used",
+    "files": "Files",
+    "folders": "Folders",
+    "free": "Free on disk",
+    "when": "Scan of {{path}}, {{when}}",
+    "unreadable_one": "{{n}} folder couldn't be read",
+    "unreadable_many": "{{n}} folders couldn't be read",
+    "unreadable_other": "{{n}} folders couldn't be read",
+    "unreadableBody": "The totals don't include those folders. To include them, allow FlowDesk in Privacy & Security.",
+    "view": "View",
+    "tabs": {
+      "map": "Map",
+      "clean": "Where to clean",
+      "largest": "Largest files",
+      "types": "Types"
+    },
+    "map": "Space map. The list next to it has the same data.",
+    "path": "Folder path",
+    "rest": "Small files",
+    "emptyFolder": "This folder is empty",
+    "share": "{{value}} of this folder",
+    "select": "Select {{name}}",
+    "selectAll": "Select all",
+    "reveal": "Show in Finder",
+    "selected_one": "{{n}} item selected, {{size}}",
+    "selected_many": "{{n}} items selected, {{size}}",
+    "selected_other": "{{n}} items selected, {{size}}",
+    "clear": "Clear selection",
+    "trash": "Move to Trash",
+    "trashed": "{{size}} in the Trash. The space is freed when you empty it.",
+    "failed_one": "{{n}} item stayed where it was: {{reason}}",
+    "failed_many": "{{n}} items stayed where they were: {{reason}}",
+    "failed_other": "{{n}} items stayed where they were: {{reason}}",
+    "cleanEmpty": "Nothing to suggest",
+    "cleanEmptyBody": "There are no large items FlowDesk recognises as easy to clean in this folder.",
+    "cleanNote": "FlowDesk never cleans on its own. You choose, you confirm, and items go to the Trash, where you can put them back.",
+    "levels": {
+      "safe": "Created again",
+      "rebuild": "Needs reinstalling",
+      "review": "Check first"
+    },
+    "kinds": {
+      "caches": "App caches",
+      "logs": "App logs",
+      "developer": "Developer caches",
+      "trash": "Trash",
+      "dependencies": "Project dependencies",
+      "installers": "Old installers",
+      "oldLarge": "Large, old files"
+    },
+    "hints": {
+      "caches": "Apps create what they need again. Quit them before cleaning.",
+      "logs": "Only useful for diagnosing problems.",
+      "developer": "Xcode, npm and other tools download or build this again.",
+      "trash": "Already in the Trash. Empty it in Finder to free the space.",
+      "dependencies": "node_modules and target folders. They return when you install or build the project.",
+      "installers": "Disk images and packages older than 30 days. Usually no longer needed.",
+      "oldLarge": "Over 200 MB and unchanged for six months."
+    },
+    "blocked": {
+      "rest": "Open the folder in Finder to see these files.",
+      "flowdesk": "Belongs to FlowDesk or is one of your locations.",
+      "system": "System or app folder.",
+      "hidden": "Hidden item.",
+      "package": "Belongs to a macOS package.",
+      "trash": "Already in the Trash."
     }
   }
 }

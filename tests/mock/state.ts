@@ -20,6 +20,11 @@ export interface MockState {
   recovery: T.RecoveryItem[];
   files: T.FileEntry[];
   duplicates: T.DuplicateGroup[];
+  similar: T.SimilarGroup[];
+  similarRun: string | null;
+  space: T.SpaceOverview | null;
+  spaceLevels: Record<number, T.SpaceLevel>;
+  backupFolder: T.BackupFolder;
   notifications: T.Notification[];
   usage: T.AiUsageDay[];
   reports: T.Report[];
@@ -164,6 +169,11 @@ export const emptyState = (): MockState => ({
   recovery: [],
   files: [],
   duplicates: [],
+  similar: [],
+  similarRun: null,
+  space: null,
+  spaceLevels: {},
+  backupFolder: { path: `${HOME}/backups`, custom: false, available: true },
   notifications: [],
   usage: [],
   reports: [],
@@ -454,6 +464,55 @@ export function demoState(): MockState {
       },
     ],
     files: files(),
+    similar: [
+      {
+        id: "sim1",
+        kind: "image",
+        score: 0.94,
+        entries: [
+          {
+            path: `${HOME}/Downloads/praia.jpg`,
+            name: "praia.jpg",
+            locationId: "downloads",
+            size: 4_200_000,
+            modifiedAt: ago(9000),
+            score: null,
+          },
+          {
+            path: `${HOME}/Desktop/praia-pequena.jpg`,
+            name: "praia-pequena.jpg",
+            locationId: "desktop",
+            size: 380_000,
+            modifiedAt: ago(8000),
+            score: 0.94,
+          },
+        ],
+      },
+      {
+        id: "sim2",
+        kind: "name",
+        score: null,
+        entries: [
+          {
+            path: `${HOME}/Downloads/maquete.zip`,
+            name: "maquete.zip",
+            locationId: "downloads",
+            size: 9_200_000,
+            modifiedAt: ago(9000),
+            score: null,
+          },
+          {
+            path: `${HOME}/Downloads/maquete v2.zip`,
+            name: "maquete v2.zip",
+            locationId: "downloads",
+            size: 8_800_000,
+            modifiedAt: ago(8000),
+            score: null,
+          },
+        ],
+      },
+    ],
+    similarRun: ago(60),
     duplicates: Array.from({ length: 9 }, (_, i) => {
       const f = NAMES[i]!;
       return {
@@ -523,7 +582,7 @@ export function demoState(): MockState {
         createdAt: ago(600),
         size: 1_900_000,
         valid: true,
-        schemaVersion: 1,
+        schemaVersion: 2,
         automatic: true,
       },
       {
@@ -532,7 +591,7 @@ export function demoState(): MockState {
         createdAt: ago(9000),
         size: 1_700_000,
         valid: false,
-        schemaVersion: 1,
+        schemaVersion: 2,
         automatic: false,
       },
     ],

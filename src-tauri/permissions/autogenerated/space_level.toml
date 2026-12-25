@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-space-level"
+description = "Enables the space_level command without any pre-configured scope."
+commands.allow = ["space_level"]
+
+[[permission]]
+identifier = "deny-space-level"
+description = "Denies the space_level command without any pre-configured scope."
+commands.deny = ["space_level"]

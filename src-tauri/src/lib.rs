@@ -1,11 +1,16 @@
 //! Camada Tauri da FlowDesk: janelas, IPC e integração com o sistema. A lógica está em `flowdesk-core`.
 mod commands;
+#[cfg(feature = "e2e")]
+mod e2e;
 mod shell;
 mod windows;
 
 pub fn run() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app, None)))
+    let builder = tauri::Builder::default();
+    // Os testes correm ao lado da aplicação do utilizador, sem falar com ela.
+    #[cfg(not(feature = "e2e"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app, None)));
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
@@ -54,6 +59,9 @@ pub fn run() {
             commands::reanalyze_unknown,
             commands::index_locations,
             commands::find_duplicates,
+            commands::find_similar,
+            commands::scan_space,
+            commands::pick_space_folder,
             commands::list_tasks,
             commands::pause_task,
             commands::resume_task,
@@ -72,6 +80,12 @@ pub fn run() {
             commands::storage_children,
             commands::duplicate_summary,
             commands::duplicate_groups,
+            commands::similar_summary,
+            commands::similar_groups,
+            commands::space_overview,
+            commands::space_level,
+            commands::space_reveal,
+            commands::space_trash,
             commands::open_file,
             commands::reveal_file,
             commands::quick_look,
@@ -99,6 +113,10 @@ pub fn run() {
             commands::create_backup,
             commands::restore_backup,
             commands::delete_backup,
+            commands::backup_folder,
+            commands::pick_backup_folder,
+            commands::reset_backup_folder,
+            commands::reveal_backup,
             commands::export_config,
             commands::preview_import,
             commands::apply_import,

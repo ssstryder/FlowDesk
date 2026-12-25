@@ -79,6 +79,11 @@ impl Platform for TestPlatform {
     fn thumbnail(&self, _: &Path, _: &Path) -> Option<Vec<u8>> {
         None
     }
+    fn trash(&self, p: &Path) -> Result<()> {
+        let bin = self.home.join(".Trash");
+        std::fs::create_dir_all(&bin)?;
+        Ok(std::fs::rename(p, bin.join(p.file_name().unwrap()))?)
+    }
     fn open_privacy_settings(&self) -> Result<()> {
         Ok(())
     }

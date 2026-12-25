@@ -107,7 +107,11 @@
     "plan_expired": "Esta simulação expirou. Simula novamente.",
     "unsupported": "Esta operação não é suportada.",
     "interrupted": "A operação foi interrompida.",
-    "internal": "Erro interno."
+    "internal": "Erro interno.",
+    "path_forbidden": "O FlowDesk não pode usar esta pasta ou este ficheiro.",
+    "scan_expired": "Esta análise já não está disponível. Analisa outra vez.",
+    "trash_failed": "O macOS não conseguiu mover o item para o Lixo.",
+    "backup_folder_missing": "A pasta das cópias de segurança não está disponível. Liga o disco ou escolhe outra pasta."
   },
   "reasons": {
     "rule_match": "Regra “{{rule}}”",
@@ -167,7 +171,8 @@
       "hashing": "A calcular impressões digitais",
       "comparing": "A comparar",
       "saving": "A guardar",
-      "done": "Terminado"
+      "done": "Terminado",
+      "reading": "A ler ficheiros"
     },
     "kind": {
       "scan": "Análise",
@@ -179,7 +184,9 @@
       "aiClassify": "Classificação com Gemini",
       "backup": "Cópia de segurança",
       "recovery": "Recuperação",
-      "export": "Exportação"
+      "export": "Exportação",
+      "similar": "Procura de semelhantes",
+      "space": "Análise do disco"
     },
     "state": {
       "queued": "Em espera",
@@ -340,7 +347,8 @@
       "automation": "Automação",
       "management": "Gestão",
       "system": "Sistema"
-    }
+    },
+    "space": "Mapa do disco"
   },
   "top": {
     "sidebar": "Alternar barra lateral",
@@ -404,7 +412,8 @@
       "taken": "Fotografado",
       "width": "Largura",
       "height": "Altura",
-      "comment": "Comentário"
+      "comment": "Comentário",
+      "duration": "Duração"
     }
   },
   "files": {
@@ -1015,7 +1024,10 @@
     "emptyBody": "Não há cópias exatas nas tuas localizações.",
     "group": "{{n}} cópias de {{size}}",
     "reclaimable": "Até {{size}} recuperáveis",
-    "hardLink": "Hard link, não ocupa espaço extra"
+    "hardLink": "Hard link, não ocupa espaço extra",
+    "view": "Tipo de procura",
+    "exact": "Cópias exatas",
+    "similarTab": "Semelhantes"
   },
   "oldFiles": {
     "intro": "Ficheiros que não mudam há muito tempo. Decide tu o que fazer com eles.",
@@ -1401,7 +1413,7 @@
     },
     "data": {
       "filesSafe": "Nada nesta página altera ou apaga os teus ficheiros pessoais.",
-      "auto": "Cópias automáticas",
+      "auto": "Frequência e pasta",
       "frequency": "Frequência",
       "retention": "Cópias a manter",
       "backups": "Cópias de segurança",
@@ -1492,7 +1504,14 @@
           "warning": "São apagadas as definições, localizações, regras, categorias personalizadas, perfis, relatórios, notificações, histórico e a chave do Gemini.",
           "action": "Repor tudo"
         }
-      }
+      },
+      "folder": "Pasta das cópias",
+      "folderHint": "As cópias manuais e automáticas ficam aqui. As de emergência ficam sempre na pasta da aplicação.",
+      "folderPick": "Escolher pasta",
+      "folderReset": "Usar a predefinida",
+      "folderChanged": "Pasta das cópias alterada",
+      "folderMissing": "Pasta indisponível",
+      "folderMissingHint": "As cópias automáticas ficam na pasta da aplicação até ela voltar."
     },
     "advanced": {
       "logs": "Registos",
@@ -1710,6 +1729,107 @@
       "aiOff": "Desligado",
       "monitoringOff": "Desligada",
       "next": "O FlowDesk não moveu nada. Começa por simular uma pasta para veres o que aconteceria."
+    }
+  },
+  "similar": {
+    "intro": "Encontra imagens com o mesmo aspeto, documentos com texto quase igual e versões do mesmo ficheiro.",
+    "run": "Procurar semelhantes",
+    "running": "A procurar",
+    "never": "Ainda não procuraste ficheiros semelhantes",
+    "neverBody": "A procura lê os ficheiros no teu Mac e compara-os. Nada é alterado nem enviado.",
+    "groups": "Grupos",
+    "files": "Ficheiros parecidos",
+    "lastRun": "Última procura",
+    "notEqual": "Parecido não é igual",
+    "notEqualBody": "Estes ficheiros têm diferenças. Compara-os antes de decidir o que fazer. As cópias exatas estão no outro separador.",
+    "empty": "Sem ficheiros semelhantes",
+    "emptyBody": "Não há ficheiros parecidos nas tuas localizações.",
+    "image": "Imagens com o mesmo aspeto",
+    "text": "Documentos com texto parecido",
+    "name": "Versões com o mesmo nome",
+    "nameHint": "Só o nome foi comparado",
+    "reference": "Referência",
+    "score": "{{value}} parecido"
+  },
+  "space": {
+    "intro": "Vê o que está a ocupar espaço, onde está e o que podes limpar.",
+    "scan": "Analisar",
+    "scanAgain": "Analisar outra vez",
+    "home": "Pasta pessoal",
+    "disk": "Disco inteiro",
+    "pick": "Escolher pasta",
+    "never": "Descobre o que ocupa o disco",
+    "neverBody": "A análise lê só nomes e tamanhos. O macOS pode pedir acesso a algumas pastas; se recusares, o FlowDesk salta-as.",
+    "scanning": "A analisar o disco",
+    "scanned_one": "{{n}} ficheiro lido",
+    "scanned_many": "{{n}} ficheiros lidos",
+    "scanned_other": "{{n}} ficheiros lidos",
+    "size": "Ocupado",
+    "files": "Ficheiros",
+    "folders": "Pastas",
+    "free": "Livre no disco",
+    "when": "Análise de {{path}}, {{when}}",
+    "unreadable_one": "Não foi possível ler {{n}} pasta",
+    "unreadable_many": "Não foi possível ler {{n}} pastas",
+    "unreadable_other": "Não foi possível ler {{n}} pastas",
+    "unreadableBody": "Os totais não incluem essas pastas. Para as incluir, autoriza o FlowDesk em Privacidade e Segurança.",
+    "view": "Vista",
+    "tabs": {
+      "map": "Mapa",
+      "clean": "Onde limpar",
+      "largest": "Maiores ficheiros",
+      "types": "Tipos"
+    },
+    "map": "Mapa do espaço. A lista ao lado tem os mesmos dados.",
+    "path": "Caminho da pasta",
+    "rest": "Ficheiros pequenos",
+    "emptyFolder": "Esta pasta está vazia",
+    "share": "{{value}} desta pasta",
+    "select": "Selecionar {{name}}",
+    "selectAll": "Selecionar tudo",
+    "reveal": "Mostrar no Finder",
+    "selected_one": "{{n}} item selecionado, {{size}}",
+    "selected_many": "{{n}} itens selecionados, {{size}}",
+    "selected_other": "{{n}} itens selecionados, {{size}}",
+    "clear": "Limpar seleção",
+    "trash": "Mover para o Lixo",
+    "trashed": "{{size}} no Lixo. O espaço fica livre quando o esvaziares.",
+    "failed_one": "{{n}} item ficou onde estava: {{reason}}",
+    "failed_many": "{{n}} itens ficaram onde estavam: {{reason}}",
+    "failed_other": "{{n}} itens ficaram onde estavam: {{reason}}",
+    "cleanEmpty": "Nada a sugerir",
+    "cleanEmptyBody": "Não há itens grandes que o FlowDesk reconheça como fáceis de limpar nesta pasta.",
+    "cleanNote": "O FlowDesk nunca limpa sozinho. Tu escolhes, confirmas, e os itens vão para o Lixo, de onde os podes repor.",
+    "levels": {
+      "safe": "Volta a ser criado",
+      "rebuild": "Exige reinstalar",
+      "review": "Confirma primeiro"
+    },
+    "kinds": {
+      "caches": "Caches das aplicações",
+      "logs": "Registos das aplicações",
+      "developer": "Caches de programação",
+      "trash": "Lixo",
+      "dependencies": "Dependências de projetos",
+      "installers": "Instaladores antigos",
+      "oldLarge": "Ficheiros grandes e antigos"
+    },
+    "hints": {
+      "caches": "As aplicações voltam a criar o que precisam. Fecha-as antes de limpar.",
+      "logs": "Só servem para diagnosticar problemas.",
+      "developer": "O Xcode, o npm e outras ferramentas voltam a descarregar ou a compilar isto.",
+      "trash": "Já está no Lixo. Esvazia-o no Finder para libertar o espaço.",
+      "dependencies": "Pastas node_modules e target. Voltam ao instalar ou compilar o projeto.",
+      "installers": "Imagens de disco e pacotes com mais de 30 dias. Normalmente já não fazem falta.",
+      "oldLarge": "Mais de 200 MB e sem alterações há seis meses."
+    },
+    "blocked": {
+      "rest": "Abre a pasta no Finder para ver estes ficheiros.",
+      "flowdesk": "Pertence ao FlowDesk ou é uma das tuas localizações.",
+      "system": "Pasta do sistema ou da aplicação.",
+      "hidden": "Item oculto.",
+      "package": "Pertence a um pacote do macOS.",
+      "trash": "Já está no Lixo."
     }
   }
 }

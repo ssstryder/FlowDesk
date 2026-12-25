@@ -2,8 +2,19 @@
 
 Atualizado em 2026-12-25. Só consta como verificado o que foi realmente executado.
 
+## Fases
+| Fase | Estado |
+| --- | --- |
+| Motor de organização, segurança, anulação e recuperação | Feita |
+| Interface, onboarding, barra de menus, idiomas | Feita |
+| Análise: armazenamento, mapa do disco, duplicados, semelhantes, antigos, grandes, arquivos | Feita |
+| Regras, monitorização, relatórios, backups, diagnóstico | Feita |
+| Gemini opcional | Código feito, por testar com uma chave real |
+| Verificação manual na app real | Parcial, ver abaixo |
+| Distribuição assinada e Windows | Por fazer |
+
 ## Verificado por testes automáticos
-104 testes: 64 em Rust e 40 na interface, mais tipos e lint sem avisos. Os testes Rust usam pastas temporárias, porta-chaves em memória e Gemini simulada.
+121 testes, mais tipos, lint e formatação sem avisos.
 
 | Conjunto | Testes |
 | --- | --- |
@@ -12,25 +23,40 @@ Atualizado em 2026-12-25. Só consta como verificado o que foi realmente executa
 | Gemini: privacidade, limites, falhas e respostas hostis | 9 |
 | Índice, duplicados, pesquisa, arquivos, relatórios, backups, monitorização | 12 |
 | Regressões da revisão de segurança | 10 |
+| Semelhantes, duração, pasta dos backups, mapa do disco e Lixo | 7 |
 | Contrato IPC: comandos, frontend e permissões coincidem | 1 |
-| Interface | 40 |
+| Interface | 45 |
+| Ponta a ponta, na app verdadeira em português | 5 |
 
-Desempenho com 1000 ficheiros sintéticos: simular 0,12 s, organizar 0,84 s, indexar 0,05 s, anular 0,73 s.
+Os de ponta a ponta fazem o onboarding, simulam, organizam 5 ficheiros, anulam, procuram semelhantes, analisam o disco, usam o painel da barra de menus e confirmam que tudo se mantém depois de o processo ser morto.
 
-## Verificado na app real
-Com uma pasta pessoal temporária e o modo de desenvolvimento:
-- Onboarding completo, com uma pasta adicionada.
-- Simular, organizar 5 ficheiros e anular: conteúdo e localização iguais ao original; um projeto Git ficou intacto.
+Desempenho com 1000 ficheiros sintéticos: simular 0,12 s, organizar 0,84 s, indexar 0,05 s, anular 0,73 s. Mapa do disco: 99 097 ficheiros (16,4 GB) em 0,63 s, com o mesmo total que o `du`.
+
+## Verificado à mão na app real
+- Simular, organizar e anular, em inglês: conteúdo e localização iguais ao original; um projeto Git ficou intacto.
 - Temas claro e escuro, menu da aplicação, fecho para segundo plano, instância única e saída limpa.
+- Duração lida em MP4, MOV e M4A criados pelo macOS.
 
 A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é válida. Só a versão Apple Silicon foi aberta.
 
 ## Implementado, por verificar à mão
-- Painel da barra de menus na app real (visto apenas no browser, com dados fictícios).
+- Abrir o painel com um clique no ícone da barra de menus (o conteúdo do painel já é testado).
+- Diálogo de confirmação e Lixo verdadeiro no mapa do disco (os testes usam um Lixo simulado).
+- Seletor da pasta dos backups.
 - Notificações nativas, arranque automático, arrastar ficheiros do Finder e Quick Look.
 - Chave no Porta-chaves real e qualquer pedido real à Gemini. O modelo `gemini-3.5-flash-lite` consta da documentação da Google.
 - Pedidos de permissão do macOS para Secretária, Documentos e Transferências reais.
 - Execução num Mac Intel.
+
+## Decisões técnicas
+- **Limpeza só para o Lixo e sempre confirmada.** Uma limpeza automática contraria a regra de nunca eliminar ficheiros do utilizador.
+- **Mapa em memória.** Guardar a lista de tudo o que há no disco seria um risco de privacidade sem vantagem.
+- **Semelhantes separados dos duplicados.** Nunca contam como espaço recuperável.
+- **Canal de testes próprio.** Não existe WebDriver oficial para apps Tauri em macOS; evitou-se uma dependência não verificada.
+
+## Problemas encontrados
+- A primeira simulação do teste de ponta a ponta ignorou todos os ficheiros: tinham segundos de vida e a proteção de ficheiros em escrita funcionou.
+- O botão que mostrava um backup no Finder falhava sempre, porque a pasta dos backups não é uma localização autorizada. Tem agora um comando próprio.
 
 ## Incompleto
 - `cargo audit` e fuzzing dos leitores de formatos.
@@ -39,6 +65,9 @@ A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é vá
 ## Limitações conhecidas
 - Anular devolve os ficheiros, mas deixa as pastas vazias que foram criadas.
 - Se terminares o processo à força, a recuperação acontece no arranque seguinte.
+
+## Próximos passos
+Ver [ROADMAP.md](ROADMAP.md).
 
 ## Bloqueado
 - Assinatura para distribuição e notarização: não há certificado Apple Developer.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pick-space-folder"
+description = "Enables the pick_space_folder command without any pre-configured scope."
+commands.allow = ["pick_space_folder"]
+
+[[permission]]
+identifier = "deny-pick-space-folder"
+description = "Denies the pick_space_folder command without any pre-configured scope."
+commands.deny = ["pick_space_folder"]

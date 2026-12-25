@@ -271,7 +271,7 @@ fn diagnostics_export_hides_paths_and_names() {
     let e = Env::new();
     e.location();
     let d = e.engine.diagnostics("9.9").unwrap();
-    assert!(d.db_ok && d.schema_version == 1 && d.journal_mode == "wal");
+    assert!(d.db_ok && d.schema_version == 2 && d.journal_mode == "wal");
     let x = String::from_utf8(e.engine.diagnostics_export("9.9").unwrap()).unwrap();
     assert!(!x.contains(e.p("home").to_str().unwrap()));
 }

@@ -51,6 +51,7 @@ pub struct Engine {
     pub(crate) native_sent: Mutex<VecDeque<Instant>>,
     pub(crate) imports: Mutex<HashMap<String, crate::backup::Export>>,
     pub(crate) drops: Mutex<HashMap<String, Vec<PathBuf>>>,
+    pub(crate) space: Mutex<Option<crate::space::Scan>>,
     settings: RwLock<Settings>,
     battery: Mutex<Option<(Instant, Option<bool>)>>,
 }
@@ -80,6 +81,7 @@ impl Engine {
             native_sent: Mutex::default(),
             imports: Mutex::default(),
             drops: Mutex::default(),
+            space: Mutex::default(),
             settings: RwLock::new(settings),
             battery: Mutex::default(),
         });
@@ -130,7 +132,9 @@ impl Engine {
         b.as_ref().and_then(|x| x.1).unwrap_or(false)
     }
     pub fn app_dirs(&self) -> Vec<PathBuf> {
-        vec![self.data_dir.clone(), self.log_dir.clone()]
+        let mut v = vec![self.data_dir.clone(), self.log_dir.clone()];
+        v.extend(self.custom_backup_dir());
+        v
     }
     /// Raízes em que o utilizador autorizou a FlowDesk a trabalhar.
     pub fn roots(&self) -> Result<Vec<PathBuf>> {

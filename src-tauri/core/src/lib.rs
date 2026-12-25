@@ -24,6 +24,8 @@ pub mod reports;
 pub mod rules;
 pub mod safety;
 pub mod search;
+pub mod similar;
+pub mod space;
 pub mod storage;
 pub mod tasks;
 pub mod watcher;

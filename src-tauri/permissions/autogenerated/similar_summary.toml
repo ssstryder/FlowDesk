@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-similar-summary"
+description = "Enables the similar_summary command without any pre-configured scope."
+commands.allow = ["similar_summary"]
+
+[[permission]]
+identifier = "deny-similar-summary"
+description = "Denies the similar_summary command without any pre-configured scope."
+commands.deny = ["similar_summary"]

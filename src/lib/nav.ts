@@ -11,6 +11,7 @@ import {
   History,
   Info,
   LayoutDashboard,
+  LayoutPanelLeft,
   LifeBuoy,
   FileChartColumn,
   Folders,
@@ -43,6 +44,7 @@ export const NAV: { id: string; items: NavItem[] }[] = [
     id: "analysis",
     items: [
       { id: "storage", path: "/storage", icon: HardDrive },
+      { id: "space", path: "/space", icon: LayoutPanelLeft },
       { id: "duplicates", path: "/duplicates", icon: CopyCheck },
       { id: "oldFiles", path: "/old-files", icon: Clock },
       { id: "largeFiles", path: "/large-files", icon: Scale },

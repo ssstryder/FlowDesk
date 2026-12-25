@@ -3,7 +3,7 @@
 use crate::{shell, windows};
 use flowdesk_core::ai::{AiModel, AiService, AiStatus, AiUsageDay};
 use flowdesk_core::archives::ArchiveInfo;
-use flowdesk_core::backup::{BackupInfo, ImportPreview};
+use flowdesk_core::backup::{BackupFolder, BackupInfo, ImportPreview};
 use flowdesk_core::config::Settings;
 use flowdesk_core::dashboard::{Dashboard, WidgetLayout};
 use flowdesk_core::diagnostics::{self, Diagnostics};
@@ -13,6 +13,8 @@ use flowdesk_core::engine::Engine;
 use flowdesk_core::errors::{AppError, Result, err};
 use flowdesk_core::preview::Preview;
 use flowdesk_core::reports::{Report, write_file};
+use flowdesk_core::similar::{SimilarGroup, SimilarSummary};
+use flowdesk_core::space::{SpaceLevel, SpaceOverview, SpaceTrashOutcome};
 use flowdesk_core::storage::{StorageNode, StorageOverview};
 use flowdesk_core::tasks::Task;
 use serde_json::{Value, json};
@@ -20,7 +22,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 type E<'a> = State<'a, Arc<Engine>>;
 const MAX_IMPORT: u64 = 32 << 20;
@@ -246,6 +248,18 @@ pub fn find_duplicates(e: E) -> Result<String> {
     e.find_duplicates()
 }
 #[tauri::command(async)]
+pub fn find_similar(e: E) -> Result<String> {
+    e.find_similar()
+}
+#[tauri::command(async)]
+pub fn scan_space(e: E, target: String) -> Result<String> {
+    e.scan_space(&target)
+}
+#[tauri::command(async)]
+pub fn pick_space_folder(app: AppHandle, e: E) -> Result<Option<String>> {
+    pick_folder(&app).map(|p| e.scan_space_at(&p)).transpose()
+}
+#[tauri::command(async)]
 pub fn list_tasks(e: E) -> Result<Vec<Task>> {
     Ok(e.tasks.list())
 }
@@ -315,6 +329,33 @@ pub fn storage_children(e: E, path: Option<String>) -> Result<Vec<StorageNode>> 
 #[tauri::command(async)]
 pub fn duplicate_summary(e: E) -> Result<DuplicateSummary> {
     e.duplicate_summary()
+}
+#[tauri::command(async)]
+pub fn similar_summary(e: E) -> Result<SimilarSummary> {
+    e.similar_summary()
+}
+#[tauri::command(async)]
+pub fn similar_groups(e: E, offset: i64, limit: i64) -> Result<Page<SimilarGroup>> {
+    e.similar_groups(offset, limit)
+}
+#[tauri::command(async)]
+pub fn space_overview(e: E) -> Result<Option<SpaceOverview>> {
+    e.space_overview()
+}
+#[tauri::command(async)]
+pub fn space_level(e: E, scan_id: String, id: u32) -> Result<SpaceLevel> {
+    e.space_level(&scan_id, id)
+}
+#[tauri::command(async)]
+pub fn space_reveal(e: E, scan_id: String, id: u32) -> Result<()> {
+    e.space_reveal(&scan_id, id)
+}
+/// A confirmação é um diálogo nativo: nada na interface web consegue enviar ficheiros para o Lixo sem o utilizador.
+#[tauri::command(async)]
+pub fn space_trash(app: AppHandle, e: E, scan_id: String, ids: Vec<u32>) -> Result<Option<SpaceTrashOutcome>> {
+    let (title, body, ok, cancel) = e.space_trash_prompt(&scan_id, &ids)?;
+    let yes = app.dialog().message(body).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok, cancel)).blocking_show();
+    yes.then(|| e.space_trash(&scan_id, &ids)).transpose()
 }
 #[tauri::command(async)]
 pub fn duplicate_groups(e: E, offset: i64, limit: i64) -> Result<Page<DuplicateGroup>> {
@@ -432,6 +473,22 @@ pub fn create_backup(e: E) -> Result<BackupInfo> {
 #[tauri::command(async)]
 pub fn restore_backup(e: E, id: String) -> Result<()> {
     e.restore_backup(&id)
+}
+#[tauri::command(async)]
+pub fn backup_folder(e: E) -> Result<BackupFolder> {
+    Ok(e.backup_folder())
+}
+#[tauri::command(async)]
+pub fn pick_backup_folder(app: AppHandle, e: E) -> Result<Option<BackupFolder>> {
+    pick_folder(&app).map(|p| e.set_backup_folder(Some(&p))).transpose()
+}
+#[tauri::command(async)]
+pub fn reset_backup_folder(e: E) -> Result<BackupFolder> {
+    e.set_backup_folder(None)
+}
+#[tauri::command(async)]
+pub fn reveal_backup(e: E, id: String) -> Result<()> {
+    e.reveal_backup(&id)
 }
 #[tauri::command(async)]
 pub fn delete_backup(e: E, id: String) -> Result<()> {

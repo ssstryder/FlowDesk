@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-scan-space"
+description = "Enables the scan_space command without any pre-configured scope."
+commands.allow = ["scan_space"]
+
+[[permission]]
+identifier = "deny-scan-space"
+description = "Denies the scan_space command without any pre-configured scope."
+commands.deny = ["scan_space"]

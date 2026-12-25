@@ -83,6 +83,8 @@ pub fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error
         windows::show_main(&h, None)
     }
     engine.start_watcher();
+    #[cfg(feature = "e2e")]
+    crate::e2e::start(&h);
     Ok(())
 }
 

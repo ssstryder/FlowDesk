@@ -59,6 +59,9 @@ impl Platform for Unsupported {
     fn thumbnail(&self, _: &Path, _: &Path) -> Option<Vec<u8>> {
         None
     }
+    fn trash(&self, _: &Path) -> Result<()> {
+        no()
+    }
     fn open_privacy_settings(&self) -> Result<()> {
         no()
     }

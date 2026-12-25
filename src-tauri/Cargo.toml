@@ -11,6 +11,10 @@ edition = "2024"
 name = "flowdesk_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Só para `npm run e2e`: canal de testes. Não compila em release.
+e2e = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

@@ -43,6 +43,24 @@ fn main() {
     wait(e.find_duplicates().unwrap());
     put("T.DuplicateSummary", e.duplicate_summary().unwrap());
     put("T.Page<T.DuplicateGroup>", e.duplicate_groups(0, 5).unwrap());
+    std::fs::write(format!("{}/maquete.zip", l.path), vec![1u8; 3000]).unwrap();
+    std::fs::write(format!("{}/maquete v2.zip", l.path), vec![2u8; 2900]).unwrap();
+    wait(e.find_similar().unwrap());
+    put("T.SimilarSummary", e.similar_summary().unwrap());
+    put("T.Page<T.SimilarGroup>", e.similar_groups(0, 5).unwrap());
+    wait(e.scan_space_at(std::path::Path::new(&l.path)).unwrap());
+    let space = e.space_overview().unwrap().unwrap();
+    put("T.SpaceOverview | null", &space);
+    put("T.SpaceLevel", e.space_level(&space.scan_id, 0).unwrap());
+    put(
+        "T.SpaceTrashOutcome",
+        flowdesk_core::space::SpaceTrashOutcome {
+            moved: 1,
+            size: 2,
+            failed: vec![flowdesk_core::space::SpaceFailure { name: "x".into(), error: flowdesk_core::errors::AppError::code("file_changed") }],
+        },
+    );
+    put("T.BackupFolder", e.backup_folder());
     let f = e.files(&FileFilter { limit: 20, ..Default::default() }).unwrap();
     put("T.Page<T.FileEntry>", &f);
     for name in ["notas soltas.txt", "backup-site.zip", "dados.xyz123"] {

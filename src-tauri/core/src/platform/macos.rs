@@ -223,6 +223,12 @@ impl Platform for MacOs {
         let _ = std::fs::remove_dir_all(&dir);
         data
     }
+    fn trash(&self, path: &Path) -> Result<()> {
+        use objc2_foundation::{NSFileManager, NSString, NSURL};
+        let text = path.to_str().ok_or_else(|| AppError::code("path_invalid"))?;
+        let url = NSURL::fileURLWithPath(&NSString::from_str(text));
+        NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None).map_err(|e| AppError::new("trash_failed", e.localizedDescription()))
+    }
     fn open_privacy_settings(&self) -> Result<()> {
         run("/usr/bin/open", &["x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders".as_ref()])
     }

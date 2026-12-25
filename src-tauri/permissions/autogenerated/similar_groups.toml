@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-similar-groups"
+description = "Enables the similar_groups command without any pre-configured scope."
+commands.allow = ["similar_groups"]
+
+[[permission]]
+identifier = "deny-similar-groups"
+description = "Denies the similar_groups command without any pre-configured scope."
+commands.deny = ["similar_groups"]

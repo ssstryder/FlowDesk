@@ -3,7 +3,11 @@
 A FlowDesk funciona no teu Mac. Não tem conta, telemetria nem envio automático de relatórios. O único serviço externo é a Gemini, desligada por omissão.
 
 ## O que fica guardado no Mac
-Caminhos, nomes, tamanhos e datas das pastas que adicionaste, o histórico de movimentos, as definições e os backups destes dados. Os backups não incluem a chave da Gemini.
+Caminhos, nomes, tamanhos e datas das pastas que adicionaste, o histórico de movimentos, as definições e os backups destes dados. Os backups não incluem a chave da Gemini. Se escolheres outra pasta para os backups, por exemplo num disco externo ou sincronizada com a cloud, quem lhe aceder pode ver esses dados.
+
+Para procurar semelhantes, a app guarda uma assinatura numérica de cada imagem e texto, sem o conteúdo. Só lê conteúdo se a análise de conteúdo estiver ligada.
+
+O mapa do disco lê nomes, tamanhos e datas. O resultado fica em memória e desaparece quando fechas a app.
 
 ## Se ligares a Gemini
 Usas a tua própria chave. Só são enviados ficheiros que o motor local não classificou com confiança.

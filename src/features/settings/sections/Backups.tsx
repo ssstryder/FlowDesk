@@ -29,7 +29,7 @@ export function Backups() {
     success: t("settings.data.backupDeleted"),
     onSuccess: () => void query.refetch(),
   });
-  const reveal = useAction(api.revealFile);
+  const reveal = useAction(api.revealBackup);
   const askRestore = async (b: BackupInfo) => {
     if (
       await confirm({
@@ -88,7 +88,7 @@ export function Backups() {
                     icon={FolderSearch}
                     size={13}
                     label={t("common.reveal")}
-                    onClick={() => reveal.mutate(b.path)}
+                    onClick={() => reveal.mutate(b.id)}
                   />
                   <IconButton
                     icon={Trash2}

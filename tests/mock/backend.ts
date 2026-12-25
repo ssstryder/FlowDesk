@@ -2,6 +2,7 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type * as T from "@/types/ipc";
 import { ago, emptyState, HOME, location, plan, session, task, type MockState } from "./state";
+import { spaceSample } from "./space";
 
 /** Every argument name the commands use; each handler reads only its own. */
 interface Args {
@@ -18,6 +19,7 @@ interface Args {
   locationId: string;
   planId: string;
   itemId: number;
+  scanId: string;
   categoryId: string;
   operationId: string;
   filter: unknown;
@@ -127,6 +129,11 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
     if (s) Object.assign(s, { undoable: 0, state: "reverted" });
     changed("sessions");
     return { reverted: done.length || (s?.moved ?? 0), skipped: [], sessionId: id("s") };
+  };
+  const setBackupFolder = (path: string, custom: boolean): T.BackupFolder => {
+    state.backupFolder = { path, custom, available: true };
+    changed("backups");
+    return state.backupFolder;
   };
   const addLocation = (kind: T.LocationKind, name: string) => {
     const l = location(
@@ -343,6 +350,19 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
     reanalyze_unknown: ({ locationId }) => organize(locationId),
     index_locations: () => finish("index", null, null),
     find_duplicates: () => finish("duplicates", null, null),
+    find_similar: () => {
+      state.similarRun = ago(0);
+      return finish("similar", null, null);
+    },
+    scan_space: () => {
+      const sample = spaceSample();
+      state.space = sample.overview;
+      state.spaceLevels = sample.levels;
+      const done = finish("space", null, sample.overview.scanId);
+      changed("space");
+      return done;
+    },
+    pick_space_folder: () => null,
     list_tasks: () => state.tasks,
     pause_task: ({ id: which }) => void send("task:update", { ...find(state.tasks, which), state: "paused" }),
     resume_task: ({ id: which }) => void send("task:update", { ...find(state.tasks, which), state: "running" }),
@@ -441,6 +461,16 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
       skippedLarge: 0,
     }),
     duplicate_groups: (a) => page(state.duplicates, a),
+    similar_summary: (): T.SimilarSummary => ({
+      groups: state.similar.length,
+      files: state.similar.reduce((n, g) => n + g.entries.length, 0),
+      lastRunAt: state.similarRun,
+    }),
+    similar_groups: (a) => page(state.similar, a),
+    space_overview: () => state.space,
+    space_level: ({ id: which }) => state.spaceLevels[Number(which)] ?? fail("not_found")(),
+    space_reveal: () => undefined,
+    space_trash: ({ ids: picked }): T.SpaceTrashOutcome => ({ moved: picked!.length, size: 1_000_000, failed: [] }),
     preview_file: ({ path }): T.Preview => ({
       kind: "text",
       name: path!.split("/").pop()!,
@@ -534,13 +564,17 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
         createdAt: ago(0),
         size: 1_000_000,
         valid: true,
-        schemaVersion: 1,
+        schemaVersion: 2,
         automatic: false,
       };
       state.backups.unshift(b);
       return b;
     },
     delete_backup: ({ id: which }) => void (state.backups = state.backups.filter((b) => b.id !== which)),
+    backup_folder: () => state.backupFolder,
+    pick_backup_folder: () => setBackupFolder("/Volumes/Backup/FlowDesk Backups", true),
+    reset_backup_folder: () => setBackupFolder(`${HOME}/backups`, false),
+    reveal_backup: () => undefined,
     export_config: () => true,
     preview_import: (): T.ImportPreview => ({
       token: "token",
@@ -564,7 +598,7 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
       dbPath: `${HOME}/Library/Application Support/FlowDesk/flowdesk.db`,
       dbSize: 1_900_000,
       dbOk: true,
-      schemaVersion: 1,
+      schemaVersion: 2,
       journalMode: "wal",
       watcherActive: state.locations.length > 0,
       watchedLocations: state.locations.length ? 1 : 0,

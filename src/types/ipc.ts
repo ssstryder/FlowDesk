@@ -68,7 +68,7 @@ export interface Rule extends Omit<RuleInput, "id"> { id: string; priority: numb
 export interface RuleConflict { ruleA: string; ruleB: string; fileCount: number; sample: string[] }
 export interface RuleTestResult { matched: number; total: number; sample: { name: string; path: string }[] }
 
-export type TaskKind = "scan" | "organize" | "simulate" | "duplicates" | "storage" | "index" | "aiClassify" | "backup" | "recovery" | "export";
+export type TaskKind = "scan" | "organize" | "simulate" | "duplicates" | "similar" | "space" | "storage" | "index" | "aiClassify" | "backup" | "recovery" | "export";
 export type TaskState = "queued" | "running" | "paused" | "completed" | "cancelled" | "failed" | "recoveryRequired";
 export interface Task {
   id: string; kind: TaskKind; state: TaskState; locationId: string | null; stage: string /* chave i18n: tasks.stage.<stage> */; processed: number; total: number | null;
@@ -151,6 +151,24 @@ export interface Dashboard {
 }
 export interface WidgetLayout { id: string; size: "s" | "m" | "l"; visible: boolean }
 
+/** `score` só existe quando o conteúdo foi comparado. */
+export interface SimilarEntry { path: string; name: string; locationId: string; size: number; modifiedAt: string | null; score: number | null }
+export interface SimilarGroup { id: string; kind: "image" | "text" | "name"; score: number | null; entries: SimilarEntry[] }
+export interface SimilarSummary { groups: number; files: number; lastRunAt: string | null }
+
+/** `blocked` indica porque é que o item não pode ir para o Lixo a partir do FlowDesk. */
+export type SpaceBlock = "rest" | "flowdesk" | "system" | "hidden" | "package" | "trash";
+export interface SpaceItem { id: number; name: string; path: string; kind: "file" | "folder" | "rest"; size: number; files: number; modifiedAt: string | null; blocked: SpaceBlock | null }
+export interface SpaceTile { id: number | null; name: string; size: number; kind: "file" | "folder" | "rest"; group: string; children: SpaceTile[] }
+export interface SpaceLevel { id: number; path: string; size: number; files: number; crumbs: { id: number; name: string }[]; items: SpaceItem[]; map: SpaceTile[] }
+export interface SpaceSuggestion { kind: "caches" | "logs" | "developer" | "trash" | "dependencies" | "installers" | "oldLarge"; level: "safe" | "rebuild" | "review"; size: number; count: number; items: SpaceItem[] }
+export interface SpaceOverview {
+  scanId: string; rootPath: string; scannedAt: string; size: number; files: number; folders: number; unreadable: number; volume: VolumeInfo | null;
+  types: { extension: string; group: string; size: number; count: number }[]; largest: SpaceItem[]; suggestions: SpaceSuggestion[];
+}
+export interface SpaceTrashOutcome { moved: number; size: number; failed: { name: string; error: AppError }[] }
+export interface BackupFolder { path: string; custom: boolean; available: boolean }
+
 export interface Preview { kind: "text" | "image" | "archive" | "none"; name: string; path: string; size: number; mime: string | null; createdAt: string | null; modifiedAt: string | null; text: string | null; truncated: boolean; dataUrl: string | null /* miniatura Quick Look */; metadata: Record<string, string> }
 export type SearchHit =
   | { type: "file"; file: FileEntry; score: number }
@@ -162,7 +180,7 @@ export interface DropEvent { token: string; items: DroppedItem[] }
 
 export interface Events {
   "task:update": Task;
-  "data:changed": { entity: "locations" | "rules" | "categories" | "files" | "sessions" | "duplicates" | "notifications" | "ai" | "backups" | "settings" | "monitoring" | "recovery" | "reports" };
+  "data:changed": { entity: "locations" | "rules" | "categories" | "files" | "sessions" | "duplicates" | "space" | "notifications" | "ai" | "backups" | "settings" | "monitoring" | "recovery" | "reports" };
   "notification:new": Notification;
   "drop:hover": { active: boolean };
   "drop:paths": DropEvent;

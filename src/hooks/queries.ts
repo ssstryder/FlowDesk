@@ -29,6 +29,14 @@ export const useStorageChildren = (path: string | null) =>
   });
 export const useDuplicateSummary = () =>
   useQuery({ queryKey: ["duplicates", "summary"], queryFn: api.duplicateSummary });
+export const useSimilarSummary = () => useQuery({ queryKey: ["similar", "summary"], queryFn: api.similarSummary });
+export const useSpace = () => useQuery({ queryKey: ["space", "overview"], queryFn: api.spaceOverview });
+export const useSpaceLevel = (scanId: string, id: number) =>
+  useQuery({
+    queryKey: ["space", "level", scanId, id],
+    queryFn: () => api.spaceLevel(scanId, id),
+    placeholderData: keepPreviousData,
+  });
 export const useNotifications = (limit = 100) =>
   useQuery({ queryKey: ["notifications", limit], queryFn: () => api.notifications(0, limit) });
 export const useAiStatus = () => useQuery({ queryKey: ["ai", "status"], queryFn: api.aiStatus });
@@ -36,6 +44,7 @@ export const useAiUsage = (days: number) =>
   useQuery({ queryKey: ["ai", "usage", days], queryFn: () => api.aiUsage(days) });
 export const useReports = () => useQuery({ queryKey: ["reports"], queryFn: api.reports });
 export const useBackups = () => useQuery({ queryKey: ["backups"], queryFn: api.backups });
+export const useBackupFolder = () => useQuery({ queryKey: ["backups", "folder"], queryFn: api.backupFolder });
 export const useDiagnostics = () => useQuery({ queryKey: ["diagnostics"], queryFn: api.diagnostics });
 export const useSearch = (query: string, limit: number) =>
   useQuery({
@@ -80,6 +89,7 @@ export const useFiles = (filter: Omit<FileFilter, "offset" | "limit">) =>
 export const useOperations = (filter: Omit<OperationFilter, "offset" | "limit">) =>
   usePaged(["operations", filter], (offset, limit) => api.operations({ ...filter, offset, limit }));
 export const useDuplicateGroups = () => usePaged(["duplicates", "groups"], api.duplicateGroups, 50);
+export const useSimilarGroups = () => usePaged(["similar", "groups"], api.similarGroups, 50);
 
 type Entity = Events["data:changed"]["entity"];
 const AFFECTED: Record<Entity, string[]> = {
@@ -96,7 +106,8 @@ const AFFECTED: Record<Entity, string[]> = {
   categories: ["categories", "extensions", "storage", "dashboard"],
   files: ["files", "storage", "storageChildren", "dashboard", "extensions", "categories", "locations", "search"],
   sessions: ["sessions", "operations", "dashboard", "locations"],
-  duplicates: ["duplicates", "dashboard"],
+  duplicates: ["duplicates", "similar", "dashboard"],
+  space: ["space"],
   notifications: ["notifications"],
   ai: ["ai", "dashboard", "diagnostics"],
   backups: ["backups", "diagnostics"],

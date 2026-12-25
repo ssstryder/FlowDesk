@@ -1,6 +1,7 @@
 //! Classificador local em níveis: extensão, assinatura, nome, metadados e conteúdo.
 pub mod categories;
 pub mod content;
+mod media;
 
 use crate::domain::Reason;
 use crate::filesystem::names;
