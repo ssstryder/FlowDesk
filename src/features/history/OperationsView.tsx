@@ -45,7 +45,7 @@ export function OperationsView({ sessionId }: { sessionId?: string }) {
     {
       id: "date",
       header: t("common.date"),
-      width: "134px",
+      width: "minmax(134px,166px)",
       sortable: true,
       render: (o) => <span className="text-text2 tabular-nums">{f.dateTime(o.createdAt)}</span>,
     },
