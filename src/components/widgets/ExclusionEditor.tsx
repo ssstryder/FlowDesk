@@ -30,6 +30,7 @@ export function ExclusionEditor({ value, onChange }: { value: Exclusion[]; onCha
         />
         <TextInput
           value={text}
+          data-pending={clean ? "" : undefined}
           onChange={setText}
           aria-label={t("exclusions.value")}
           placeholder={t(`exclusions.hints.${kind}`)}

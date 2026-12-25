@@ -1,7 +1,7 @@
 import { Bell } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { EmptyState } from "@/components/feedback/states";
+import { EmptyState, QueryView } from "@/components/feedback/states";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Popover } from "@/components/ui/Popover";
 import { NotificationRow } from "@/components/widgets/NotificationRow";
@@ -12,10 +12,10 @@ import { api } from "@/services/api";
 export function NotificationCenter() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data } = useNotifications();
+  // Read here: a query only re-renders for the fields used while rendering, and the list below starts closed.
+  const { data, error, refetch } = useNotifications();
   const markAll = useAction(() => api.markNotifications(null));
   const unread = data?.unread ?? 0;
-  const items = data?.items.slice(0, 8) ?? [];
   return (
     <Popover
       label={t("nav.notifications")}
@@ -47,10 +47,15 @@ export function NotificationCenter() {
               {t("common.seeAll")}
             </Button>
           </div>
-          {items.length === 0 && <EmptyState compact icon={Bell} title={t("notifications.empty")} />}
-          {items.map((n) => (
-            <NotificationRow key={n.id} item={n} onOpen={close} />
-          ))}
+          <QueryView compact query={{ data, error, refetch }}>
+            {({ items }) =>
+              items.length === 0 ? (
+                <EmptyState compact icon={Bell} title={t("notifications.empty")} />
+              ) : (
+                items.slice(0, 8).map((n) => <NotificationRow key={n.id} item={n} onOpen={close} />)
+              )
+            }
+          </QueryView>
         </>
       )}
     </Popover>

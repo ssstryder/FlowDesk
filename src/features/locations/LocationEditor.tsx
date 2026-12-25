@@ -8,6 +8,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { ExclusionEditor } from "@/components/widgets/ExclusionEditor";
 import { IconPicker } from "@/components/widgets/IconPicker";
 import { WatchEditor } from "@/components/widgets/WatchEditor";
+import { watchProblem } from "@/components/widgets/watchMode";
 import { useProfiles } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
 import { useUnsaved } from "@/hooks/useUnsaved";
@@ -33,7 +34,11 @@ export function LocationEditor({ location: l, onClose }: { location: Location; o
     success: t("common.saved"),
     onSuccess: onClose,
   });
-  const incomplete = s.destinationMode === "central" && !s.centralDestinationId;
+  const schedule = watchProblem(s.watch);
+  const incomplete =
+    s.destinationMode === "central" && !s.centralDestinationId
+      ? t("locations.needsDestination")
+      : schedule && t(`watch.${schedule}`);
   return (
     <Dialog
       size="lg"
@@ -41,11 +46,11 @@ export function LocationEditor({ location: l, onClose }: { location: Location; o
       onClose={close}
       footer={
         <>
-          {incomplete && <span className="mr-auto text-warning-text">{t("locations.needsDestination")}</span>}
+          {incomplete && <span className="mr-auto text-warning-text">{incomplete}</span>}
           <Button onClick={close}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
-            disabled={!name.trim() || incomplete}
+            disabled={!name.trim() || !!incomplete}
             busy={save.isPending}
             onClick={() => save.mutate()}
           >

@@ -29,6 +29,10 @@ pub trait Hooks {
         Ok(())
     }
     fn folder_created(&self, _path: &Path) {}
+    /// Bytes já tratados numa cópia entre volumes (cópia e verificação). Um erro interrompe-a, com a origem intacta.
+    fn copied(&self, _done: u64, _total: u64) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -269,8 +273,14 @@ mod imp {
         check(&rustix::fs::fstat(&sfd)?, req.expected)?;
         let tfd = rustix::fs::openat(ddir, temp, OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC, Mode::from_raw_mode(0o600))?;
         hooks.checkpoint(Point::DuringCopy)?;
-        copy_all(&sfd, &tfd)?;
         let (mut s, mut t) = (std::fs::File::from(sfd), std::fs::File::from(tfd));
+        // Cada byte passa três vezes: a cópia e a leitura de verificação de cada lado.
+        let (mut done, total) = (0, req.expected.size);
+        let mut tick = |n: u64| {
+            done += n;
+            hooks.copied((done / 3).min(total), total)
+        };
+        copy_all(&mut s, &mut t, &mut tick)?;
         #[cfg(target_vendor = "apple")]
         if rustix::fs::fcntl_fullfsync(t.as_fd()).is_err() {
             t.sync_all()?;
@@ -281,8 +291,8 @@ mod imp {
         hooks.checkpoint(Point::BeforeVerify)?;
         s.seek(SeekFrom::Start(0))?;
         t.seek(SeekFrom::Start(0))?;
-        let a = hashing::full(&mut s, &mut |_| Ok(()))?;
-        let b = hashing::full(&mut t, &mut |_| Ok(()))?;
+        let a = hashing::full(&mut s, &mut tick)?;
+        let b = hashing::full(&mut t, &mut tick)?;
         if a != b || t.metadata()?.len() != req.expected.size {
             return err("integrity_failed", "a cópia não corresponde ao original");
         }
@@ -291,19 +301,29 @@ mod imp {
         Ok(a)
     }
 
+    fn copy_all(s: &mut std::fs::File, t: &mut std::fs::File, tick: &mut dyn FnMut(u64) -> Result<()>) -> Result<()> {
+        use std::io::{Read, Write};
+        let mut buf = vec![0u8; 1 << 20];
+        loop {
+            let n = s.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            t.write_all(&buf[..n])?;
+            tick(n as u64)?;
+        }
+        copy_metadata(s, t)
+    }
+    /// Permissões, datas, ACL e atributos estendidos, depois do conteúdo para a data de modificação ser a do original.
     #[cfg(target_os = "macos")]
-    fn copy_all(s: &OwnedFd, t: &OwnedFd) -> Result<()> {
+    fn copy_metadata(s: &std::fs::File, t: &std::fs::File) -> Result<()> {
         use std::os::fd::AsRawFd;
-        const ACL_STAT_XATTR_DATA: u32 = 0b1111;
         // SAFETY: descritores válidos durante a chamada; estado nulo é permitido por fcopyfile(3).
-        let r = unsafe { libc::fcopyfile(s.as_raw_fd(), t.as_raw_fd(), std::ptr::null_mut(), ACL_STAT_XATTR_DATA) };
+        let r = unsafe { libc::fcopyfile(s.as_raw_fd(), t.as_raw_fd(), std::ptr::null_mut(), libc::COPYFILE_METADATA) };
         if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error().into()) }
     }
     #[cfg(not(target_os = "macos"))]
-    fn copy_all(s: &OwnedFd, t: &OwnedFd) -> Result<()> {
-        let mut r = std::fs::File::from(s.try_clone()?);
-        let mut w = std::fs::File::from(t.try_clone()?);
-        std::io::copy(&mut r, &mut w)?;
+    fn copy_metadata(_: &std::fs::File, _: &std::fs::File) -> Result<()> {
         Ok(())
     }
 

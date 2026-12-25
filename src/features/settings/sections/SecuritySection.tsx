@@ -141,7 +141,9 @@ function Destinations() {
                 <li key={d.id} className="flex items-center gap-3 py-1.5">
                   <span className="w-40 shrink-0 truncate font-medium">{d.label}</span>
                   <PathText path={d.path} className="flex-1" />
-                  {!d.exists && <Badge tone="warning">{t("destination.missing")}</Badge>}
+                  {(d.unconfirmed || !d.exists) && (
+                    <Badge tone="warning">{t(d.unconfirmed ? "destination.unconfirmed" : "destination.missing")}</Badge>
+                  )}
                   <IconButton
                     icon={Trash2}
                     size={13}

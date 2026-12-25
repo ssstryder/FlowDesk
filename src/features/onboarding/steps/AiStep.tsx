@@ -33,7 +33,7 @@ export function AiStep() {
             <input
               type="radio"
               name="ai"
-              className="mt-1 accent-[var(--accent)]"
+              className="mt-1 accent-[var(--c-accent)]"
               checked={wants === on}
               onChange={() => choose(on)}
             />

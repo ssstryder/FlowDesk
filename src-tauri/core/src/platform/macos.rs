@@ -130,6 +130,7 @@ impl Platform for MacOs {
             created: m.created().ok(),
             modified: m.modified().ok(),
             accessed: m.accessed().ok(),
+            changed: u64::try_from(m.st_ctime()).ok().map(|s| std::time::UNIX_EPOCH + std::time::Duration::new(s, m.st_ctime_nsec() as u32)),
             hidden_flag: flags & UF_HIDDEN != 0,
             locked: flags & (UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND) != 0,
             dataless: flags & SF_DATALESS != 0,

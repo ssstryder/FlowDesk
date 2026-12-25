@@ -6,6 +6,8 @@ export interface ConfirmOptions {
   body?: ReactNode;
   confirmLabel: string;
   danger?: boolean;
+  /** Only informs, so there is nothing to cancel. */
+  info?: boolean;
   /** The user must type this word before the button is enabled. */
   typed?: string;
 }

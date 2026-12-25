@@ -31,7 +31,11 @@ export function DestinationSelect({
     { value: "", label: placeholder ?? t("destination.choose"), disabled: value !== "" },
     ...(query.data ?? []).map((d) => ({
       value: d.id,
-      label: d.exists ? d.label : `${d.label} (${t("destination.missing")})`,
+      label: d.unconfirmed
+        ? `${d.label} (${t("destination.unconfirmed")})`
+        : d.exists
+          ? d.label
+          : `${d.label} (${t("destination.missing")})`,
     })),
   ];
   return (

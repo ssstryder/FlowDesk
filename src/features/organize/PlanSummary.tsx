@@ -13,7 +13,7 @@ export function PlanSummary({ plan }: { plan: Plan }) {
   const { summary: s, foldersToCreate: folders } = plan;
   return (
     <section aria-label={t("organize.summary")} className="card shrink-0 px-4 py-3">
-      <div className="grid grid-cols-6 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-x-4 gap-y-2">
         <Stat label={t("organize.toMove")} value={f.num(s.toMove)} />
         <Stat label={t("common.size")} value={f.bytes(s.bytes)} />
         <Stat label={t("organize.status.protected")} value={f.num(s.protected)} />

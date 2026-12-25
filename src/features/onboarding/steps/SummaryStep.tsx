@@ -1,13 +1,19 @@
 import { useTranslation } from "react-i18next";
 import { Notice } from "@/components/feedback/Notice";
+import { QueryView } from "@/components/feedback/states";
 import { useAiStatus, useLocations, useProfiles } from "@/hooks/queries";
 import { useProfileName } from "@/hooks/useProfileName";
 import { useSettings } from "@/hooks/useSettings";
+import type { Location } from "@/types/ipc";
 
 export function SummaryStep() {
+  const query = useLocations();
+  return <QueryView query={query}>{(locations) => <Summary locations={locations} />}</QueryView>;
+}
+
+function Summary({ locations }: { locations: Location[] }) {
   const { t } = useTranslation();
   const { settings } = useSettings();
-  const locations = useLocations().data ?? [];
   const profiles = useProfiles().data;
   const nameOf = useProfileName();
   const hasKey = useAiStatus().data?.hasKey;

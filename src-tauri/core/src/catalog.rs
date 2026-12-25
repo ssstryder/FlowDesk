@@ -6,7 +6,7 @@ use crate::errors::{AppError, Result, err};
 use crate::filesystem::{names, paths};
 use crate::rules;
 use crate::safety::{self, ExclusionSet, Guard};
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Row, params};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -618,14 +618,13 @@ impl Engine {
 
     // ---- destinos autorizados ----
     pub fn destinations(&self) -> Result<Vec<Destination>> {
-        // Um destino por confirmar aparece como indisponível até o utilizador o voltar a escolher.
         let waiting = self.unconfirmed()?;
         let c = self.db.lock();
         let mut q = c.prepare_cached("SELECT id,path,label,kind FROM authorized_destinations ORDER BY created_at")?;
         let v = q
             .query_map([], |r| {
                 let path: String = r.get(1)?;
-                Ok(Destination { id: r.get(0)?, exists: !waiting.contains(&path) && Path::new(&path).is_dir(), path, label: r.get(2)?, kind: r.get(3)? })
+                Ok(Destination { id: r.get(0)?, exists: Path::new(&path).is_dir(), unconfirmed: waiting.contains(&path), path, label: r.get(2)?, kind: r.get(3)? })
             })?
             .collect::<rusqlite::Result<_>>()?;
         Ok(v)
@@ -694,9 +693,6 @@ impl Engine {
     pub fn clear_search_history(&self) -> Result<()> {
         self.db.lock().execute("DELETE FROM search_history", [])?;
         Ok(())
-    }
-    pub fn setting_exists(&self, key: &str) -> Result<bool> {
-        Ok(self.db.lock().query_row("SELECT 1 FROM app_settings WHERE key=?1", [key], |_| Ok(())).optional()?.is_some())
     }
 }
 

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Notice } from "@/components/feedback/Notice";
 import { Button } from "@/components/ui/Button";
 import { Row } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
 import { Switch, TextInput } from "@/components/ui/Fields";
 import { CategorySelect } from "@/components/widgets/CategorySelect";
+import { useExtensions } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
 import { useUnsaved } from "@/hooks/useUnsaved";
 import { useCategories } from "@/hooks/useCategories";
@@ -27,13 +29,21 @@ export const newExtension = (): ExtensionInfo => ({
 });
 const FLAGS = ["ignored", "protected", "localContent", "aiAllowed"] as const;
 
-export function ExtensionEditor({ value, onClose }: { value: ExtensionInfo; onClose: () => void }) {
+interface Props {
+  value: ExtensionInfo;
+  onClose: () => void;
+  /** Switches to an extension that already exists. */
+  onEdit: (existing: ExtensionInfo) => void;
+}
+export function ExtensionEditor({ value, onClose, onEdit }: Props) {
   const { t } = useTranslation();
   const categories = useCategories();
   const [x, setX] = useState(value);
   const close = useUnsaved(x, onClose);
   const isNew = value.extension === "";
   const extension = x.extension.trim().replace(/^\./, "").toLowerCase();
+  const all = useExtensions().data;
+  const existing = isNew ? all?.find((e) => e.extension === extension) : undefined;
   const save = useAction(
     () =>
       api.saveExtension({
@@ -65,7 +75,7 @@ export function ExtensionEditor({ value, onClose }: { value: ExtensionInfo; onCl
           <Button onClick={close}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
-            disabled={!extension || !x.categoryId}
+            disabled={!extension || !x.categoryId || !!existing}
             busy={save.isPending}
             onClick={() => save.mutate()}
           >
@@ -85,6 +95,13 @@ export function ExtensionEditor({ value, onClose }: { value: ExtensionInfo; onCl
             className="w-48"
           />
         </Row>
+      )}
+      {existing && (
+        <Notice
+          tone="warning"
+          title={t("extensions.exists", { ext: extension })}
+          action={<Button onClick={() => onEdit(existing)}>{t("extensions.editNamed", { ext: extension })}</Button>}
+        />
       )}
       <Row
         label={t("common.category")}

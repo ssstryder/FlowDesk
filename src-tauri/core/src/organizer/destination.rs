@@ -45,13 +45,14 @@ impl Resolver {
         let d = d.ok_or_else(|| AppError::code("destination_unavailable"))?;
         let p = PathBuf::from(&d.path);
         // O destino tem de continuar a ser a mesma pasta canónica que foi autorizada.
-        if d.exists && std::fs::canonicalize(&p).is_ok_and(|r| r == p) { Ok(p) } else { Err(AppError::code("destination_unavailable")) }
+        if d.exists && !d.unconfirmed && std::fs::canonicalize(&p).is_ok_and(|r| r == p) { Ok(p) } else { Err(AppError::code("destination_unavailable")) }
     }
     /// Raiz e categorias que ainda precisam de pasta.
     fn base(&self, category: &str) -> Result<(PathBuf, Vec<String>)> {
         let mut chain = vec![];
         let mut cur = Some(category.to_string());
-        while let Some(c) = cur {
+        // Uma base de dados antiga ou importada pode ter um ciclo: cada categoria só entra uma vez.
+        while let Some(c) = cur.filter(|c| !chain.contains(c)) {
             cur = self.cats.get(&c).and_then(|x| x.parent_id.clone());
             chain.insert(0, c);
         }

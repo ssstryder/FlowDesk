@@ -164,7 +164,10 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
     bootstrap: () => state.boot,
     update_settings: ({ settings }) => {
       const next = structuredClone(settings);
-      if (next.ai.privacyLevel === 3 && !next.ai.fullContentAcknowledged) next.ai.privacyLevel = 2;
+      // Level 3 needs the native confirmation; refusing it keeps the previous level.
+      const before = state.boot.settings.ai.privacyLevel;
+      if (next.ai.privacyLevel === 3 && before !== 3 && !state.confirmFullContent) next.ai.privacyLevel = before;
+      next.ai.fullContentAcknowledged = next.ai.privacyLevel === 3;
       state.boot = { ...state.boot, settings: next };
       return next;
     },
@@ -233,6 +236,7 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
         label: kind,
         kind: kind as T.AuthorizedDestination["kind"],
         exists: true,
+        unconfirmed: false,
       };
       state.destinations.push(d);
       return d;
@@ -566,6 +570,7 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
         valid: true,
         schemaVersion: 2,
         automatic: false,
+        otherMac: false,
       };
       state.backups.unshift(b);
       return b;

@@ -7,13 +7,18 @@ use crate::filesystem::mover::{Hooks, MoveOutcome, MoveRequest, Point};
 use crate::safety::Guard;
 use crate::tasks::TaskCtx;
 use rusqlite::params;
+use std::cell::Cell;
 use std::path::Path;
 use std::time::Instant;
+
+/// A partir deste tamanho, uma cópia entre volumes mostra o seu próprio progresso.
+const LARGE_COPY: u64 = 32 << 20;
 
 pub(crate) struct OpHooks<'a> {
     pub engine: &'a Engine,
     pub op: &'a str,
     pub category: Option<&'a str>,
+    pub copied: &'a dyn Fn(u64, u64) -> Result<()>,
 }
 impl Hooks for OpHooks<'_> {
     fn intent(&self, dest: &Path, temp: Option<&Path>) -> Result<()> {
@@ -41,6 +46,9 @@ impl Hooks for OpHooks<'_> {
             return Err(AppError::new("permission_denied", "simulado"));
         }
         Ok(())
+    }
+    fn copied(&self, done: u64, total: u64) -> Result<()> {
+        (self.copied)(done, total)
     }
     fn folder_created(&self, path: &Path) {
         let _ = self.engine.db.lock().execute("INSERT OR IGNORE INTO managed_folders VALUES (?1,?2,?3)", params![path.to_string_lossy(), self.category, now()]);
@@ -106,6 +114,7 @@ pub(crate) fn run_jobs(
     skipped: i64,
     recheck: &dyn Fn(&Job) -> Result<()>,
     tick: &dyn Fn(usize) -> Result<()>,
+    copied: &dyn Fn(u64, u64) -> Result<()>,
 ) -> Result<Totals> {
     let start = Instant::now();
     let version = e.rules_version()?;
@@ -135,7 +144,7 @@ pub(crate) fn run_jobs(
             tot.stopped = Some(x);
             break;
         }
-        let hooks = OpHooks { engine: e, op: id, category: j.category.as_deref() };
+        let hooks = OpHooks { engine: e, op: id, category: j.category.as_deref(), copied };
         let req = MoveRequest {
             source_root: j.source_root.clone(),
             source: j.source.clone(),
@@ -156,6 +165,14 @@ pub(crate) fn run_jobs(
                 }
                 tot.moved += 1;
                 tot.renamed += i64::from(out.renamed);
+            }
+            // Cancelada a meio de uma cópia: a origem está intacta e o temporário já foi removido.
+            Err(x) if x.is("cancelled") => {
+                for id in &ids[i..] {
+                    set_state(e, id, "cancelled", None)?;
+                }
+                tot.stopped = Some(x);
+                break;
             }
             // Falha abrupta: o journal fica como está para ser reconciliado no próximo arranque.
             Err(x) if x.is("interrupted") => {
@@ -231,7 +248,7 @@ fn recheck(e: &Engine, l: &Location, guard: &Guard, dest_ok: &dyn Fn(&Path) -> b
 pub(super) fn run_plan(c: &TaskCtx, l: &Location, p: &StoredPlan, kind: &str) -> Result<()> {
     let e = &c.engine;
     let guard = e.guard(l)?;
-    let dests: Vec<_> = e.destinations()?.into_iter().filter(|d| d.exists).map(|d| std::path::PathBuf::from(d.path)).collect();
+    let dests: Vec<_> = e.destinations()?.into_iter().filter(|d| d.exists && !d.unconfirmed).map(|d| std::path::PathBuf::from(d.path)).collect();
     let dest_ok = |r: &Path| dests.iter().any(|d| d == r) && Guard::check_root(&*e.platform, &e.app_dirs(), r).is_ok();
     let mut jobs: Vec<(u64, Job)> = p.jobs.iter().map(|(i, j)| (*i, j.clone())).collect();
     jobs.sort_by_key(|x| x.0);
@@ -240,12 +257,41 @@ pub(super) fn run_plan(c: &TaskCtx, l: &Location, p: &StoredPlan, kind: &str) ->
     c.result(&session);
     c.stage("moving", Some(jobs.len() as u64));
     let sum = &p.plan.summary;
-    let t = run_jobs(e, &session, kind, Some(l), &l.name, &jobs, sum.total as i64, (sum.total - sum.to_move) as i64, &|j| recheck(e, l, &guard, &dest_ok, j), &|i| {
-        c.progress(i as u64);
-        c.checkpoint()?;
-        // Regras, exclusões, perfis ou extensões alterados depois da análise invalidam o que falta do plano.
-        if e.fingerprint(&l.id)? == p.fingerprint { Ok(()) } else { Err(AppError::code("plan_expired")) }
-    })?;
+    let copying = Cell::new(false);
+    let copied = |done: u64, total: u64| {
+        // Uma cópia grande tem progresso próprio, em megabytes.
+        if total >= LARGE_COPY {
+            if !copying.replace(true) {
+                c.stage("copying", Some(total >> 20));
+            }
+            c.progress(done >> 20);
+        }
+        c.checkpoint()
+    };
+    let t = run_jobs(
+        e,
+        &session,
+        kind,
+        Some(l),
+        &l.name,
+        &jobs,
+        sum.total as i64,
+        (sum.total - sum.to_move) as i64,
+        &|j| recheck(e, l, &guard, &dest_ok, j),
+        &|i| {
+            if copying.replace(false) {
+                c.stage("moving", Some(jobs.len() as u64));
+            }
+            c.progress(i as u64);
+            c.checkpoint()?;
+            // Regras, exclusões, perfis ou extensões alterados depois da análise invalidam o que falta do plano.
+            if e.fingerprint(&l.id)? == p.fingerprint { Ok(()) } else { Err(AppError::code("plan_expired")) }
+        },
+        &copied,
+    )?;
+    if copying.get() {
+        c.stage("moving", Some(jobs.len() as u64));
+    }
     for _ in 0..t.errors {
         c.add_error();
     }

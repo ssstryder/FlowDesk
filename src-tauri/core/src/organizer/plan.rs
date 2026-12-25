@@ -156,6 +156,7 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     c.stage("classifying", Some(found.len() as u64));
     let mut items = vec![];
     let mut work: Vec<Work> = vec![];
+    let mut moving = 0;
     let stable = Duration::from_secs(if o.automatic { o.stability_secs.max(2) } else { 2 });
     for (n, f) in found.into_iter().enumerate() {
         c.checkpoint()?;
@@ -177,7 +178,7 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
                 continue;
             }
         }
-        if f.meta.modified.and_then(|m| m.elapsed().ok()).is_none_or(|a| a < stable) {
+        if !e.settled(&f.path, &f.meta, stable) {
             done("skipped", Reason::new("unstable"));
             continue;
         }
@@ -223,7 +224,7 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
             items.push(it);
             continue;
         }
-        if guard.profile_data.protected_categories.iter().any(|p| class.category == *p || class.category.starts_with(&format!("{p}."))) {
+        if guard.protects_category(&class.category) {
             done("protected", Reason::with("profile", "value", &class.category));
             continue;
         }
@@ -249,8 +250,11 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
                 }
             }
         }
-        work.push(Work { path: f.path, meta: f.meta, class, extracted, facts, decision: d, ai_ok });
-        if o.limit.is_some_and(|l| work.len() >= l) {
+        let w = Work { path: f.path, meta: f.meta, class, extracted, facts, decision: d, ai_ok };
+        // O limite é de ficheiros a mover: os que ficam onde estão não podem tapar os seguintes em todas as execuções.
+        moving += usize::from(o.limit.is_some() && moves(e, &guard, &mut res, &w));
+        work.push(w);
+        if o.limit.is_some_and(|l| moving >= l) {
             break;
         }
     }
@@ -274,7 +278,7 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     let mut ai_requests = 0;
     if s.ai.enabled && s.ai.privacy_level > 0 && loc.settings.ai_allowed && !candidates.is_empty() {
         c.stage("ai", Some(candidates.len() as u64));
-        let (found, n, problem) = e.ai.classify(e, &loc.id, &fingerprint, candidates, &|| c.checkpoint(), &|n| c.progress(n as u64))?;
+        let (found, n, problem) = e.ai.classify(e, &loc.id, &fingerprint, candidates, o.limit, &|| c.checkpoint(), &|n| c.progress(n as u64))?;
         ai_requests = n;
         for w in &mut work {
             if let Some(v) = found.get(&w.path).filter(|v| v.confidence >= s.organization.confidence_threshold && v.confidence > w.class.confidence) {
@@ -286,6 +290,15 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
             e.notify(kind, "warning", &[("reason", x.code)], Some(&loc.id), Some("/ai"));
         }
     }
+
+    // A Gemini também não contorna as categorias protegidas pelo perfil.
+    work.retain(|w| {
+        let blocked = w.class.source == "ai" && guard.protects_category(&w.class.category);
+        if blocked {
+            items.push(item(0, &w.path, w.meta.size, "protected", Reason::with("profile", "value", &w.class.category)));
+        }
+        !blocked
+    });
 
     c.stage("planning", Some(work.len() as u64));
     let mut expected: HashMap<String, usize> = HashMap::new();
@@ -299,6 +312,10 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     }
     for (n, mut w) in work.into_iter().enumerate() {
         c.progress(n as u64);
+        // Com a Gemini podem ser mais do que o previsto; os restantes ficam para a execução seguinte.
+        if o.limit.is_some_and(|l| jobs.len() >= l) {
+            break;
+        }
         let id = items.len() as u64 + 1;
         let mut it = item(id, &w.path, w.meta.size, "move", Reason::default());
         let low = w.decision.folder.is_none() && w.class.confidence < s.organization.confidence_threshold;
@@ -355,6 +372,23 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
         plan.estimated_ms = Some(ms as u64 * plan.summary.to_move as u64 / moved as u64);
     }
     Ok(StoredPlan { plan, jobs, modified, fingerprint })
+}
+
+/// Previsão, só com o motor local, de que este ficheiro vai mesmo sair de onde está.
+fn moves(e: &Engine, guard: &Guard, res: &mut Resolver, w: &Work) -> bool {
+    let o = e.settings().organization;
+    let date = w.decision.date.as_deref();
+    let target = match &w.decision.folder {
+        Some((d, sub)) => res.folder(d, sub, date, w.facts.modified),
+        None => {
+            let known = w.class.confidence >= o.confidence_threshold && w.class.category != UNKNOWN;
+            if !known && o.unknown_behavior == "leave" {
+                return false;
+            }
+            res.category(if known { &w.class.category } else { UNKNOWN }, date, w.facts.modified, 1)
+        }
+    };
+    target.is_ok_and(|t| w.path.parent() != Some(&t.dir) && e.dest_blocked(guard, &t.root, &t.dir).is_none())
 }
 
 struct Base<'a> {

@@ -38,7 +38,7 @@ export function SpaceList({ items, selection, total, showPath, onOpen }: Props) 
             />
             <input
               type="checkbox"
-              className="relative size-[14px] shrink-0 accent-[var(--accent)] disabled:opacity-35"
+              className="relative size-[14px] shrink-0 accent-[var(--c-accent)] disabled:opacity-35"
               checked={selection.has(x.id)}
               disabled={x.blocked !== null}
               title={x.blocked ? t(`space.blocked.${x.blocked}`) : undefined}

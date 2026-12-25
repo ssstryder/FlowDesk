@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, Row } from "@/components/ui/Card";
 import { WatchEditor } from "@/components/widgets/WatchEditor";
+import { watchProblem } from "@/components/widgets/watchMode";
 import { useLocations } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
 import { useFormat } from "@/hooks/useFormat";
@@ -93,7 +94,13 @@ function WatchCard({ location: l, paused }: { location: Location; paused: boolea
             <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
               {t("common.cancel")}
             </Button>
-            <Button size="sm" variant="primary" busy={save.isPending} onClick={() => save.mutate(draft)}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={watchProblem(draft) !== null}
+              busy={save.isPending}
+              onClick={() => save.mutate(draft)}
+            >
               {t("common.save")}
             </Button>
           </span>

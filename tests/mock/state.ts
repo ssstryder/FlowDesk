@@ -5,6 +5,8 @@ export interface MockState {
   boot: T.Bootstrap;
   layout: T.WidgetLayout[] | null;
   hasKey: boolean;
+  /** Answer to the native confirmation of level 3. */
+  confirmFullContent?: boolean;
   locations: T.Location[];
   standard: T.LocationKind[];
   destinations: T.AuthorizedDestination[];
@@ -405,7 +407,9 @@ export function demoState(): MockState {
     boot: { ...s.boot, settings: { ...s.boot.settings, ai: { ...s.boot.settings.ai, enabled: true } } },
     hasKey: true,
     locations: [desktop, downloads, external],
-    destinations: [{ id: "d1", path: `${HOME}/Documents`, label: "Documents", kind: "documents", exists: true }],
+    destinations: [
+      { id: "d1", path: `${HOME}/Documents`, label: "Documents", kind: "documents", exists: true, unconfirmed: false },
+    ],
     categories: catalog.categories(true),
     extensions: catalog.extensions(true),
     rules: [
@@ -584,6 +588,7 @@ export function demoState(): MockState {
         valid: true,
         schemaVersion: 2,
         automatic: true,
+        otherMac: false,
       },
       {
         id: "b2",
@@ -593,6 +598,7 @@ export function demoState(): MockState {
         valid: false,
         schemaVersion: 2,
         automatic: false,
+        otherMac: false,
       },
     ],
     logs: [

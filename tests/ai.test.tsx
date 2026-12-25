@@ -37,21 +37,19 @@ describe("Gemini settings", () => {
     expect(await screen.findByText("Google rejected the API key.")).toBeInTheDocument();
   });
 
-  it("keeps level 3 locked until it is acknowledged, and falls back when withdrawn", async () => {
+  it("goes back to the previous level when the native confirmation of level 3 is refused", async () => {
     const { user, backend } = renderApp("/ai", enabled());
     const level3 = await screen.findByRole("radio", { name: /Level 3/ });
-    expect(level3).toBeDisabled();
-    const ack = screen.getByRole("checkbox", { name: /I understand that level 3/ });
-    await user.click(ack);
-    expect(level3).toBeEnabled();
+    const level1 = screen.getByRole("radio", { name: /Level 1/ });
+    expect(screen.queryByRole("checkbox", { name: /level 3/ })).not.toBeInTheDocument();
     await user.click(level3);
-    await waitFor(() =>
-      expect(backend.state.boot.settings.ai).toMatchObject({ privacyLevel: 3, fullContentAcknowledged: true }),
-    );
-    await user.click(ack);
-    await waitFor(() =>
-      expect(backend.state.boot.settings.ai).toMatchObject({ privacyLevel: 2, fullContentAcknowledged: false }),
-    );
+    await waitFor(() => expect(level1).toBeChecked());
+    expect(backend.calls.some((c) => c.cmd === "update_settings")).toBe(true);
+    expect(backend.state.boot.settings.ai.privacyLevel).toBe(1);
+    backend.state.confirmFullContent = true;
+    await user.click(level3);
+    await waitFor(() => expect(backend.state.boot.settings.ai.privacyLevel).toBe(3));
+    expect(level3).toBeChecked();
   });
 });
 

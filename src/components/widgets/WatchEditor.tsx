@@ -5,7 +5,7 @@ import { TagInput } from "@/components/ui/TagInput";
 import { useFormat } from "@/hooks/useFormat";
 import { cn } from "@/lib/cn";
 import type { WatchSettings } from "@/types/ipc";
-import { WATCH_MODES, withMode } from "./watchMode";
+import { WATCH_MODES, watchProblem, withMode } from "./watchMode";
 
 const time = (raw: string) => {
   const m = raw.trim().match(/^(\d{1,2})[:.h]?(\d{2})$/);
@@ -16,6 +16,7 @@ export function WatchEditor({ value: w, onChange }: { value: WatchSettings; onCh
   const { t } = useTranslation();
   const f = useFormat();
   const set = (patch: Partial<WatchSettings>) => onChange({ ...w, ...patch });
+  const problem = watchProblem(w);
   const scheduled = w.mode === "daily" || w.mode === "custom";
   const automatic = w.mode !== "off" && w.mode !== "manual";
   return (
@@ -47,7 +48,8 @@ export function WatchEditor({ value: w, onChange }: { value: WatchSettings; onCh
             label={t("watch.times")}
             placeholder="18:00"
             normalize={time}
-            onChange={(times) => times.length > 0 && set({ times: [...times].sort() })}
+            invalid={t("watch.invalidTime")}
+            onChange={(times) => set({ times: [...times].sort() })}
           />
         </Row>
       )}
@@ -76,12 +78,17 @@ export function WatchEditor({ value: w, onChange }: { value: WatchSettings; onCh
           </div>
         </Row>
       )}
+      {problem && (
+        <p role="alert" className="py-2 text-warning-text">
+          {t(`watch.${problem}`)}
+        </p>
+      )}
       {automatic && (
         <>
           <Row label={t("watch.stability")} hint={t("watch.stabilityHint")}>
             <NumberInput
               value={w.stabilitySecs}
-              min={1}
+              min={2}
               max={3600}
               label={t("watch.stability")}
               unit={t("watch.seconds")}

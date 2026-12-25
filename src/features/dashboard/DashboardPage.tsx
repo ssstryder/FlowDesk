@@ -30,8 +30,15 @@ export default function DashboardPage() {
   const save = useAction(api.saveLayout);
   const layout = mergeLayout(saved.data);
   const update = (next: WidgetLayout[] | null) => {
+    const previous = qc.getQueryData(["layout"]);
     qc.setQueryData(["layout"], next);
-    save.mutate(next);
+    save.mutate(next, {
+      onError: () => {
+        qc.setQueryData(["layout"], previous);
+        // An earlier change may have failed too, so the saved layout has the last word.
+        void qc.invalidateQueries({ queryKey: ["layout"] });
+      },
+    });
   };
   const patch = (id: string, value: Partial<WidgetLayout>) =>
     update(layout.map((w) => (w.id === id ? { ...w, ...value } : w)));

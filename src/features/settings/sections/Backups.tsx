@@ -72,6 +72,7 @@ export function Backups() {
                 <li key={b.id} className="flex items-center gap-3 py-1.5">
                   <span className="min-w-0 flex-1 truncate tabular-nums">{f.dateTime(b.createdAt)}</span>
                   {!b.valid && <Badge tone="error">{t("settings.data.invalid")}</Badge>}
+                  {b.otherMac && <Badge>{t("settings.data.otherMac")}</Badge>}
                   <span className="text-sm text-text2">
                     {t(b.automatic ? "settings.data.automatic" : "settings.data.manual")}
                   </span>

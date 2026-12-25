@@ -68,7 +68,7 @@ impl Engine {
             }
         }
         for r in self.reports()? {
-            other("report", &r.id, &format!("{} – {}", &r.from[..10], &r.to[..10]), r.moved.to_string(), "/reports");
+            other("report", &r.id, &format!("{} – {}", local_day(&r.from), local_day(&r.to)), r.moved.to_string(), "/reports");
         }
         let c = self.db.lock();
         let mut seen = HashSet::new();

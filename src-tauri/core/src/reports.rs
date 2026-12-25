@@ -158,7 +158,7 @@ impl Engine {
         let t = |a: &str, b: &str| if pt { a.to_string() } else { b.to_string() };
         let cats = self.categories()?;
         let cat = |id: &str| cats.iter().find(|c| c.id == id).map_or(id.to_string(), |c| c.custom_name.clone().unwrap_or(if pt { c.name_pt.clone() } else { c.name_en.clone() }));
-        let mut v = vec![(20.0, t("Relatório FlowDesk", "FlowDesk report")), (10.0, format!("{} – {}", &r.from[..10], &r.to[..10])), (10.0, String::new())];
+        let mut v = vec![(20.0, t("Relatório FlowDesk", "FlowDesk report")), (10.0, format!("{} – {}", local_day(&r.from), local_day(&r.to))), (10.0, String::new())];
         for (k, x) in [
             (t("Localizações", "Locations"), r.locations.join(", ")),
             (t("Ficheiros analisados", "Files analysed"), r.analyzed.to_string()),

@@ -30,6 +30,8 @@ pub struct FsMeta {
     pub created: Option<std::time::SystemTime>,
     pub modified: Option<std::time::SystemTime>,
     pub accessed: Option<std::time::SystemTime>,
+    /// Última alteração registada pelo próprio sistema (ctime); ao contrário da de modificação, nenhuma aplicação a escolhe.
+    pub changed: Option<std::time::SystemTime>,
     /// Oculto por atributo do sistema (não apenas pelo ponto inicial).
     pub hidden_flag: bool,
     /// Bloqueado/imutável.

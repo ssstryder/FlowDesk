@@ -2,6 +2,7 @@ import { FolderTree, ShieldCheck, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import logo from "@/assets/logo.png";
 import { Notice } from "@/components/feedback/Notice";
+import { QueryView } from "@/components/feedback/states";
 import { AppearanceBasics } from "@/components/widgets/AppearanceBasics";
 import { LocationStatusBadge } from "@/components/widgets/LocationStatus";
 import { OpenPrivacyButton } from "@/components/widgets/OpenPrivacyButton";
@@ -53,7 +54,7 @@ export function LanguageStep() {
             <input
               type="radio"
               name="language"
-              className="accent-[var(--accent)]"
+              className="accent-[var(--c-accent)]"
               checked={selected}
               onChange={() => patch("general", { language: v })}
             />
@@ -73,7 +74,7 @@ export const AppearanceStep = () => (
 
 export function PermissionsStep() {
   const { t } = useTranslation();
-  const locations = useLocations().data ?? [];
+  const query = useLocations();
   return (
     <div className="space-y-4">
       <ol className="list-decimal space-y-2 pl-5 text-text2">
@@ -81,17 +82,25 @@ export function PermissionsStep() {
           <li key={k}>{t(`onboarding.permissions.${k}`)}</li>
         ))}
       </ol>
-      {locations.length > 0 && (
-        <ul className="card divide-y divide-line px-4">
-          {locations.map((l) => (
-            <li key={l.id} className="flex items-center justify-between py-2.5">
-              {l.name}
-              <LocationStatusBadge location={l} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {locations.some((l) => l.status === "denied") && <Notice tone="warning">{t("locations.deniedBody")}</Notice>}
+      <QueryView query={query}>
+        {(locations) => (
+          <>
+            {locations.length > 0 && (
+              <ul className="card divide-y divide-line px-4">
+                {locations.map((l) => (
+                  <li key={l.id} className="flex items-center justify-between py-2.5">
+                    {l.name}
+                    <LocationStatusBadge location={l} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {locations.some((l) => l.status === "denied") && (
+              <Notice tone="warning">{t("locations.deniedBody")}</Notice>
+            )}
+          </>
+        )}
+      </QueryView>
       <OpenPrivacyButton />
     </div>
   );

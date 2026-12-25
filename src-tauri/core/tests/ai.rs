@@ -184,3 +184,17 @@ fn key_is_never_persisted_outside_the_secret_store() {
     e.engine.ai.delete_key(&e.engine).unwrap();
     assert!(!e.engine.ai.status(&e.engine).unwrap().has_key);
 }
+
+#[test]
+fn suggestions_respect_protected_categories() {
+    let (e, l) = setup(Mock::new(|b| answer(b, "documents.work", 0.93)), 1);
+    e.file("in/coisa.xyz123", "x");
+    let mut p = e.engine.profiles().unwrap().remove(0);
+    (p.id, p.name, p.builtin, p.protected_categories) = (String::new(), "Meu".into(), false, vec!["documents".into()]);
+    let p = e.engine.save_profile(p).unwrap();
+    e.configure(&l, |s| s.profile_id = p.id);
+    let plan = e.simulate(&l);
+    let i = item(&plan, "coisa.xyz123");
+    assert_eq!((i.status.as_str(), i.reason.code.as_str()), ("protected", "profile"));
+    assert_eq!(e.organize(&l).moved, 0);
+}

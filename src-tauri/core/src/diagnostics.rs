@@ -110,7 +110,7 @@ impl Engine {
             running_tasks: self.tasks.active(),
             recent_errors: self.logs(Some("ERROR"), 20)?,
             disk_available: self.platform.volume(&self.data_dir).ok().map(|v| v.available),
-            last_backup_at: self.backups()?.first().map(|b| b.created_at.clone()),
+            last_backup_at: self.backups()?.iter().find(|b| !b.other_mac).map(|b| b.created_at.clone()),
             on_battery: self.platform.on_battery(),
         })
     }

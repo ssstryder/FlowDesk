@@ -9,6 +9,10 @@ pub fn now() -> String {
 pub fn fmt_time(t: chrono::DateTime<chrono::Utc>) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
+/// Dia local (AAAA-MM-DD) de um instante guardado em UTC.
+pub fn local_day(s: &str) -> String {
+    chrono::DateTime::parse_from_rfc3339(s).map_or_else(|_| s.get(..10).unwrap_or(s).into(), |d| d.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string())
+}
 pub fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -122,7 +126,8 @@ ipc! {
     #[derive(Default)]
     struct LocationPatch { name: Option<String>, icon: Option<String>, enabled: Option<bool>, favorite: Option<bool>, settings: Option<LocationSettings> }
     struct StandardLocation { kind: String, path: String, exists: bool, added: bool }
-    struct Destination { id: String, path: String, label: String, kind: String, exists: bool }
+    /// `unconfirmed`: veio de um backup reposto e espera que o utilizador volte a escolher a pasta.
+    struct Destination { id: String, path: String, label: String, kind: String, exists: bool, #[serde(default)] unconfirmed: bool }
     struct Profile { id: String, name: String, builtin: bool, entries: Vec<Exclusion>, protected_categories: Vec<String>, ai_excluded: bool }
     struct Category { id: String, parent_id: Option<String>, name_pt: String, name_en: String, custom_name: Option<String>, icon: String, color: String, builtin: bool, file_count: i64, total_size: i64 }
     struct CategoryInput { id: Option<String>, parent_id: Option<String>, name: String, icon: String, color: String }

@@ -27,15 +27,18 @@ export const EmptyState = ({ icon: Icon, title, body, action, compact }: EmptyPr
   </div>
 );
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorState({ error, onRetry, compact }: { error: unknown; onRetry?: () => void; compact?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <CircleAlert size={24} strokeWidth={1.5} className="text-error-text" aria-hidden />
+    <div
+      role="alert"
+      className={cn("flex flex-col items-center text-center", compact ? "gap-1 py-3" : "gap-2 px-6 py-12")}
+    >
+      <CircleAlert size={compact ? 18 : 24} strokeWidth={1.5} className="text-error-text" aria-hidden />
       <p className="font-medium">{t("common.loadFailed")}</p>
       <p className="selectable max-w-[60ch] text-text2">{errorText(t, error)}</p>
       {onRetry && (
-        <Button icon={RotateCw} onClick={onRetry} className="mt-2">
+        <Button icon={RotateCw} onClick={onRetry} size={compact ? "sm" : "md"} className={compact ? "mt-1" : "mt-2"}>
           {t("common.retry")}
         </Button>
       )}
@@ -86,6 +89,6 @@ export function QueryView<T>({
   compact?: boolean;
 }) {
   if (query.data !== undefined) return <>{children(query.data)}</>;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.error) return <ErrorState compact={compact} error={query.error} onRetry={() => void query.refetch()} />;
   return <LoadingState compact={compact} />;
 }

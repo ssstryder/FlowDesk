@@ -2,6 +2,7 @@ import { ExternalLink, Eye, Play, Power, Radar, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import logo from "@/assets/logo.png";
+import { QueryView } from "@/components/feedback/states";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Fields";
 import { NotificationRow } from "@/components/widgets/NotificationRow";
@@ -20,15 +21,12 @@ export default function TrayPage() {
   const { t } = useTranslation();
   const f = useFormat();
   const { state, paused, toggle, busy } = useMonitoring();
-  const dashboard = useDashboard().data;
-  const locations = useLocations().data ?? [];
+  const dashboard = useDashboard();
+  const locations = useLocations();
   const tasks = activeTasks(useTasks((s) => s.tasks));
-  const notifications = useNotifications(3).data?.items ?? [];
+  const notifications = useNotifications(3);
   const show = useAction((route: string) => api.showMain(route));
   const quit = useAction(() => api.quit());
-  const favorites = locations.filter((l) => l.favorite);
-  const listed = (favorites.length ? favorites : locations).slice(0, 4);
-  const next = dashboard?.nextRun;
   return (
     <div className="app-content flex h-full flex-col">
       <header className="flex items-center gap-2.5 px-3.5 pt-3.5 pb-2.5">
@@ -43,13 +41,14 @@ export default function TrayPage() {
             <p className="flex-1 font-medium">{t(`monitoring.state.${state}`)}</p>
             <Switch checked={!paused} disabled={busy} onChange={toggle} label={t("tray.monitoring")} />
           </div>
-          <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-            <Fact
-              label={t("tray.last")}
-              value={dashboard?.lastSession ? f.relative(dashboard.lastSession.startedAt) : t("common.never")}
-            />
-            <Fact label={t("tray.next")} value={next && !paused ? f.relative(next.at) : "–"} />
-          </dl>
+          <QueryView compact query={dashboard}>
+            {({ lastSession: last, nextRun: next }) => (
+              <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                <Fact label={t("tray.last")} value={last ? f.relative(last.startedAt) : t("common.never")} />
+                <Fact label={t("tray.next")} value={next && !paused ? f.relative(next.at) : "–"} />
+              </dl>
+            )}
+          </QueryView>
         </section>
         {tasks.length > 0 && (
           <Section title={t("tray.running")}>
@@ -59,20 +58,29 @@ export default function TrayPage() {
           </Section>
         )}
         <Section title={t("nav.locations")}>
-          {listed.length ? (
-            listed.map((l) => <QuickLocation key={l.id} location={l} />)
-          ) : (
-            <Button className="my-1 w-full" onClick={() => show.mutate("/locations")}>
-              {t("locations.add")}
-            </Button>
-          )}
+          <QueryView compact query={locations}>
+            {(all) => {
+              const favorites = all.filter((l) => l.favorite);
+              return all.length ? (
+                (favorites.length ? favorites : all).slice(0, 4).map((l) => <QuickLocation key={l.id} location={l} />)
+              ) : (
+                <Button className="my-1 w-full" onClick={() => show.mutate("/locations")}>
+                  {t("locations.add")}
+                </Button>
+              );
+            }}
+          </QueryView>
         </Section>
         <Section title={t("nav.notifications")} flush>
-          {notifications.length ? (
-            notifications.map((n) => <NotificationRow key={n.id} item={n} openRoute={(r) => show.mutate(r)} />)
-          ) : (
-            <p className="px-3 py-1.5 text-text2">{t("notifications.empty")}</p>
-          )}
+          <QueryView compact query={notifications}>
+            {({ items }) =>
+              items.length ? (
+                items.map((n) => <NotificationRow key={n.id} item={n} openRoute={(r) => show.mutate(r)} />)
+              ) : (
+                <p className="px-3 py-1.5 text-text2">{t("notifications.empty")}</p>
+              )
+            }
+          </QueryView>
         </Section>
       </main>
       <footer className="flex items-center gap-1 border-t border-line px-2 py-2">

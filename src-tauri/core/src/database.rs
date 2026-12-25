@@ -6,7 +6,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql"), include_str!("../migrations/0002_similar.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql"), include_str!("../migrations/0002_similar.sql"), include_str!("../migrations/0003_indexes.sql")];
 
 pub struct Db {
     conn: Mutex<Connection>,
@@ -54,7 +54,11 @@ fn vacuum_into(c: &Mutex<Connection>, dest: &Path) -> Result<()> {
     let tmp = PathBuf::from(tmp);
     let copy = || -> Result<()> {
         // Reserva o nome em modo exclusivo; o SQLite aceita um ficheiro vazio.
-        std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        let mut new = std::fs::OpenOptions::new();
+        // Tem caminhos e histórico: só o próprio utilizador a pode ler, mesmo numa pasta partilhada.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
+        new.write(true).create_new(true).open(&tmp)?;
         let done = c.lock().execute("VACUUM INTO ?1", [tmp.to_string_lossy()]);
         done.map_err(|e| if e.sqlite_error_code() == Some(rusqlite::ErrorCode::DiskFull) { AppError::new("no_space", e) } else { e.into() })?;
         // O VACUUM INTO não garante que a cópia já está em disco.

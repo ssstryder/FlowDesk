@@ -8,7 +8,7 @@ use crate::organizer::Job;
 use crate::organizer::execute::{complete, run_jobs, set_state};
 use crate::platform::{FileKind, Identity};
 use crate::safety::Guard;
-use rusqlite::{OptionalExtension, Row, params, types::Value};
+use rusqlite::{Row, params, types::Value};
 use std::path::{Path, PathBuf};
 
 const OP_COLS: &str = "o.id,o.session_id,o.source_path,o.dest_path,o.original_name,o.final_name,o.size,o.hash,o.category_id,o.confidence,o.source,o.rule_id,o.created_at,o.state,o.error,o.reverts_op_id";
@@ -143,8 +143,24 @@ impl Engine {
     }
 
     pub fn undo_last(&self) -> Result<UndoOutcome> {
-        let id: Option<String> = self.db.lock().query_row("SELECT s.id FROM organization_sessions s WHERE s.kind<>'undo' AND EXISTS(SELECT 1 FROM file_operations o WHERE o.session_id=s.id AND o.state='completed') ORDER BY s.started_at DESC LIMIT 1", [], |r| r.get(0)).optional()?;
-        self.undo_session(&id.ok_or_else(|| AppError::new("not_found", "nada para desfazer"))?)
+        let ids: Vec<String> = {
+            let c = self.db.lock();
+            let mut q = c.prepare("SELECT s.id FROM organization_sessions s WHERE s.kind<>'undo' AND EXISTS(SELECT 1 FROM file_operations o WHERE o.session_id=s.id AND o.state='completed') ORDER BY s.started_at DESC")?;
+            q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        // Uma sessão cujos ficheiros já não existem não tapa as anteriores.
+        let mut skipped = vec![];
+        for id in &ids {
+            let ops = self.raws("WHERE session_id=?1 AND state='completed'", [id])?;
+            let mut o = self.undo_session(id)?;
+            // Em qualquer outro caso (disco desligado, ficheiro aberto ou alterado) não se salta para uma sessão que o utilizador não espera.
+            let stop = o.skipped.iter().any(|s| !s.error.is("file_missing")) || ops.iter().any(|o| unplugged(&o.source_root) || unplugged(&o.dest_root));
+            skipped.append(&mut o.skipped);
+            if o.reverted > 0 || stop {
+                return Ok(UndoOutcome { skipped, ..o });
+            }
+        }
+        if ids.is_empty() { err("not_found", "nada para desfazer") } else { Ok(UndoOutcome { reverted: 0, skipped, session_id: None }) }
     }
     pub fn undo_session(&self, id: &str) -> Result<UndoOutcome> {
         // Ordem inversa: movimentações encadeadas desfazem-se da última para a primeira.
@@ -234,7 +250,9 @@ impl Engine {
             self.db
                 .lock()
                 .query_row("SELECT location_name FROM organization_sessions WHERE id=(SELECT session_id FROM file_operations WHERE id=?1)", [&ops[0].id], |r| r.get(0))?;
-        let t = run_jobs(self, &session, "undo", None, &name, &jobs, ops.len() as i64, skipped.len() as i64, &|_| Ok(()), &|_| self.tasks.check_open())?;
+        let t = run_jobs(self, &session, "undo", None, &name, &jobs, ops.len() as i64, skipped.len() as i64, &|_| Ok(()), &|_| self.tasks.check_open(), &|_, _| {
+            self.tasks.check_open()
+        })?;
         if let Some(x) = t.stopped {
             return Err(x);
         }
@@ -243,7 +261,27 @@ impl Engine {
     }
 
     // ---- recuperação assistida ----
+    /// Volta a avaliar o que ficou à espera: o disco que faltava pode ter regressado.
+    pub(crate) fn recheck_recovery(&self) -> Result<()> {
+        let mut closed = false;
+        for o in self.raws("WHERE state='recoveryRequired'", [])? {
+            let Ok(_lock) = self.tasks.lock_trees(vec![o.source_root.clone(), o.dest_root.clone()], None) else { continue };
+            // Pode ter sido resolvida entretanto.
+            let Some(o) = self.raws("WHERE id=?1 AND state='recoveryRequired'", [&o.id])?.into_iter().next() else { continue };
+            if settle(self, &o)? {
+                self.db.lock().execute("UPDATE organization_sessions SET moved=(SELECT COUNT(*) FROM file_operations o WHERE o.session_id=organization_sessions.id AND o.state IN ('completed','reverted')) WHERE id=(SELECT session_id FROM file_operations WHERE id=?1)", [&o.id])?;
+                close_session(self, &o.id)?;
+                closed = true;
+            }
+        }
+        if closed {
+            self.changed("recovery");
+            self.changed("sessions");
+        }
+        Ok(())
+    }
     pub fn recovery_items(&self) -> Result<Vec<RecoveryItem>> {
+        self.recheck_recovery()?;
         let ops: Vec<Operation> = {
             let c = self.db.lock();
             let mut q = c.prepare(&format!("SELECT {OP_COLS} FROM file_operations o WHERE o.state='recoveryRequired' ORDER BY o.updated_at DESC"))?;
@@ -306,8 +344,63 @@ fn close_session(e: &Engine, op: &str) -> Result<()> {
     Ok(())
 }
 
+/// A pasta está num disco que não está ligado.
+fn unplugged(p: &Path) -> bool {
+    p.strip_prefix("/Volumes").ok().and_then(|r| r.components().next()).is_some_and(|v| !Path::new("/Volumes").join(v).is_dir())
+}
+/// Compara uma operação incompleta com o que existe no disco e fecha-a, se for possível tirar uma conclusão.
+fn settle(e: &Engine, o: &Raw) -> Result<bool> {
+    let undecided = |x: &AppError| -> Result<bool> {
+        // Já à espera do utilizador: não há nada de novo a registar.
+        if o.state != "recoveryRequired" {
+            set_state(e, &o.id, "recoveryRequired", Some(x))?;
+        }
+        Ok(false)
+    };
+    // "Não consigo ler" não é o mesmo que "já não existe": um disco desligado pede uma decisão, não uma conclusão.
+    let src = match e.platform.metadata(&o.source) {
+        Ok(m) => Some(m),
+        Err(x) if o.state != "planned" && !(x.is("file_missing") && o.source_root.is_dir()) => return undecided(&x),
+        Err(_) => None,
+    };
+    // Se o destino registado ainda é o temporário, a cópia nunca chegou a ser finalizada.
+    let dst = e.platform.metadata(&o.dest).ok().filter(|_| o.temp.as_ref() != Some(&o.dest));
+    let src_ok = src.as_ref().is_some_and(|m| m.identity().same_file(&o.original));
+    let moved = dst.as_ref().filter(|m| (m.dev, m.ino, m.size) == (o.original.dev, o.original.ino, o.original.size) || m.identity().same_file(&o.original));
+    if let Some(m) = moved.filter(|_| src.is_none()) {
+        // O rename aconteceu, mas o registo final não.
+        complete(e, &o.id, &MoveOutcome { dest: o.dest.clone(), identity: m.identity(), hash: None, renamed: false })?;
+        return Ok(true);
+    }
+    // Com o disco de destino desligado não se sabe o que lá ficou; o temporário também só se remove quando ele voltar.
+    if src_ok && o.state == "recoveryRequired" && !o.dest_root.is_dir() {
+        return Ok(false);
+    }
+    if src_ok && (dst.is_none() || o.temp.is_none()) {
+        // Nada mudou na origem. Um temporário nosso, incompleto, pode ser descartado.
+        if let Some(t) = &o.temp
+            && t.file_name().is_some_and(|n| n.to_string_lossy().starts_with(".flowdesk-") && n.to_string_lossy().ends_with(".partial"))
+            && let Ok(m) = e.platform.metadata(t)
+        {
+            let _ = e.platform.remove_verified(&o.dest_root, t, m.identity());
+        }
+        let x = AppError::new("interrupted", "a aplicação terminou antes de mover o ficheiro");
+        set_state(e, &o.id, "cancelled", (o.state != "planned").then_some(&x))?;
+        return Ok(true);
+    }
+    // Entre volumes: a origem só desaparece depois de o destino estar verificado.
+    if src.is_none()
+        && let Some(m) = dst.filter(|m| m.size == o.original.size && o.temp.as_ref().is_some_and(|t| t.symlink_metadata().is_err()))
+    {
+        complete(e, &o.id, &MoveOutcome { dest: o.dest.clone(), identity: m.identity(), hash: None, renamed: false })?;
+        return Ok(true);
+    }
+    undecided(&AppError::code("interrupted"))
+}
+
 /// No arranque, compara cada operação incompleta com o que existe realmente no disco.
 pub(crate) fn reconcile(e: &Engine) -> Result<usize> {
+    e.recheck_recovery()?;
     let ops = e.raws("WHERE state IN ('planned','pending','moving','verifying')", [])?;
     if ops.is_empty() {
         e.db.lock().execute("UPDATE organization_sessions SET state='cancelled',finished_at=?1 WHERE state='running'", [now()])?;
@@ -315,45 +408,9 @@ pub(crate) fn reconcile(e: &Engine) -> Result<usize> {
     }
     let mut pending = 0;
     for o in &ops {
-        // "Não consigo ler" não é o mesmo que "já não existe": um disco desligado pede uma decisão, não uma conclusão.
-        let src = match e.platform.metadata(&o.source) {
-            Ok(m) => Some(m),
-            Err(x) if o.state != "planned" && !(x.is("file_missing") && o.source_root.is_dir()) => {
-                set_state(e, &o.id, "recoveryRequired", Some(&x))?;
-                pending += 1;
-                continue;
-            }
-            Err(_) => None,
-        };
-        // Se o destino registado ainda é o temporário, a cópia nunca chegou a ser finalizada.
-        let dst = e.platform.metadata(&o.dest).ok().filter(|_| o.temp.as_ref() != Some(&o.dest));
-        let src_ok = src.as_ref().is_some_and(|m| m.identity().same_file(&o.original));
-        let moved = dst.as_ref().filter(|m| (m.dev, m.ino, m.size) == (o.original.dev, o.original.ino, o.original.size) || m.identity().same_file(&o.original));
-        if let Some(m) = moved.filter(|_| src.is_none()) {
-            // O rename aconteceu, mas o registo final não.
-            complete(e, &o.id, &MoveOutcome { dest: o.dest.clone(), identity: m.identity(), hash: None, renamed: false })?;
-            continue;
+        if !settle(e, o)? {
+            pending += 1;
         }
-        if src_ok && (dst.is_none() || o.temp.is_none()) {
-            // Nada mudou na origem. Um temporário nosso, incompleto, pode ser descartado.
-            if let Some(t) = &o.temp
-                && t.file_name().is_some_and(|n| n.to_string_lossy().starts_with(".flowdesk-") && n.to_string_lossy().ends_with(".partial"))
-                && let Ok(m) = e.platform.metadata(t)
-            {
-                let _ = e.platform.remove_verified(&o.dest_root, t, m.identity());
-            }
-            let x = AppError::new("interrupted", "a aplicação terminou antes de mover o ficheiro");
-            set_state(e, &o.id, "cancelled", (o.state != "planned").then_some(&x))?;
-            continue;
-        }
-        // Entre volumes: a origem só desaparece depois de o destino estar verificado.
-        if src.is_none() && dst.as_ref().is_some_and(|m| m.size == o.original.size) && o.temp.as_ref().is_some_and(|t| t.symlink_metadata().is_err()) {
-            let m = dst.expect("verificado acima");
-            complete(e, &o.id, &MoveOutcome { dest: o.dest.clone(), identity: m.identity(), hash: None, renamed: false })?;
-            continue;
-        }
-        set_state(e, &o.id, "recoveryRequired", Some(&AppError::code("interrupted")))?;
-        pending += 1;
     }
     e.db.lock().execute(
         "UPDATE organization_sessions SET finished_at=?1, moved=(SELECT COUNT(*) FROM file_operations o WHERE o.session_id=organization_sessions.id AND o.state='completed'),

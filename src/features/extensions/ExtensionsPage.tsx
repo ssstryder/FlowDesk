@@ -181,7 +181,9 @@ export default function ExtensionsPage() {
           )
         }
       </QueryView>
-      {editing && <ExtensionEditor key={editing.extension} value={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <ExtensionEditor key={editing.extension} value={editing} onClose={() => setEditing(null)} onEdit={setEditing} />
+      )}
     </Page>
   );
 }

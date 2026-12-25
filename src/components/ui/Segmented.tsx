@@ -25,7 +25,7 @@ export function Segmented<V extends string>({ value, options, onChange, label, c
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex rounded-md border border-line bg-inset p-0.5", className)}
+      className={cn("inline-flex max-w-full flex-wrap rounded-md border border-line bg-inset p-0.5", className)}
     >
       {options.map((o) => (
         <button

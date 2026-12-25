@@ -25,7 +25,7 @@ pub struct StorageOverview {
     pub last_indexed_at: Option<String>,
 }
 /// Uma linha por ficheiro físico.
-const UNIQUE: &str = "(SELECT * FROM file_index GROUP BY dev,ino)";
+const UNIQUE: &str = "(SELECT size,allocated,kind,category_id,extension,location_id FROM file_index GROUP BY dev,ino)";
 
 impl Engine {
     pub fn volumes(&self) -> Result<Vec<VolumeInfo>> {

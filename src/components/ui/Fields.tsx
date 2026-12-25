@@ -27,12 +27,15 @@ interface NumberProps {
   unit?: string;
   disabled?: boolean;
 }
-/** Uncontrolled while typing; commits a clamped value on blur or Enter. */
+/** Uncontrolled while typing; commits a clamped value on blur or Enter. A whole `step` takes no decimals. */
 export function NumberInput({ value, onChange, min, max, step = 1, label, unit, disabled }: NumberProps) {
+  const whole = Number.isInteger(step);
   const commit = (el: HTMLInputElement) => {
     const parsed = Number(el.value);
-    const next = el.value.trim() === "" || Number.isNaN(parsed) ? value : Math.min(max, Math.max(min, parsed));
+    const invalid = el.value.trim() === "" || Number.isNaN(parsed) || (whole && !Number.isInteger(parsed));
+    const next = invalid ? value : Math.min(max, Math.max(min, parsed));
     el.value = String(next);
+    el.removeAttribute("data-pending");
     if (next !== value) onChange(next);
   };
   return (
@@ -47,8 +50,12 @@ export function NumberInput({ value, onChange, min, max, step = 1, label, unit, 
         max={max}
         step={step}
         disabled={disabled}
+        onInput={(e) => e.currentTarget.toggleAttribute("data-pending", e.currentTarget.value !== String(value))}
         onBlur={(e) => commit(e.currentTarget)}
-        onKeyDown={(e) => e.key === "Enter" && commit(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit(e.currentTarget);
+          else if (whole && /^[.,eE+-]$/.test(e.key) && !e.metaKey && !e.ctrlKey) e.preventDefault();
+        }}
       />
       {unit && <span className="text-text2">{unit}</span>}
     </span>
@@ -103,8 +110,8 @@ export const Switch = ({ checked, onChange, label, disabled }: SwitchProps) => (
   >
     <span
       className={cn(
-        "absolute top-[1px] left-[1px] size-[16px] rounded-full bg-white shadow transition-transform",
-        checked && "translate-x-[14px]",
+        "absolute top-[1px] left-[1px] size-[16px] rounded-full shadow transition-transform",
+        checked ? "translate-x-[14px] bg-[var(--c-knob)]" : "bg-white",
       )}
     />
   </button>
@@ -127,7 +134,7 @@ export function Checkbox({
       <input
         id={id}
         type="checkbox"
-        className="mt-[3px] size-[14px] shrink-0 accent-[var(--accent)]"
+        className="mt-[3px] size-[14px] shrink-0 accent-[var(--c-accent)]"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}

@@ -104,7 +104,7 @@ export function ActivityOverTime({ data: d }: WidgetProps) {
         data={groupActivity(d.activity, unit)}
         xKey="day"
         formatX={unit === "month" ? f.month : f.day}
-        series={[{ key: "moved", label: t("dashboard.movedFiles"), color: "var(--accent)" }]}
+        series={[{ key: "moved", label: t("dashboard.movedFiles"), color: "var(--c-accent)" }]}
       />
     </div>
   );

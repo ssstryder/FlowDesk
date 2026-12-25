@@ -6,6 +6,8 @@ export interface Formatters {
   percent: (ratio: number) => string;
   date: (iso: string | null | undefined) => string;
   dateTime: (iso: string | null | undefined) => string;
+  /** For narrow columns, such as "12/25/26, 3:04 PM". */
+  dateTimeShort: (iso: string | null | undefined) => string;
   time: (iso: string | null | undefined) => string;
   relative: (iso: string | null | undefined) => string;
   duration: (ms: number) => string;
@@ -26,6 +28,7 @@ export function createFormatters(locale: string): Formatters {
     hour: "2-digit",
     minute: "2-digit",
   });
+  const shortFmt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
   const timeFmt = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
   const dayFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
   const monthFmt = new Intl.DateTimeFormat(locale, { month: "short", year: "2-digit" });
@@ -55,6 +58,7 @@ export function createFormatters(locale: string): Formatters {
     },
     date: (iso) => safe(iso, dateFmt),
     dateTime: (iso) => safe(iso, dateTimeFmt),
+    dateTimeShort: (iso) => safe(iso, shortFmt),
     time: (iso) => safe(iso, timeFmt),
     relative: (iso) => {
       if (!iso) return NONE;

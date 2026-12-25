@@ -21,6 +21,12 @@
 - Cópias de segurança incompletas contavam como boas; uma falha automática passa a avisar.
 - Discos sem movimentação segura (exFAT) são recusados logo ao adicionar.
 - Fechar um editor com alterações pede confirmação.
+- Ficheiros deixados no sítio já não gastam o limite das execuções automáticas, e os que têm data no futuro passam a ser organizados.
+- "Anular a última" já não encrava quando os ficheiros da última organização desapareceram.
+- Cópias grandes entre discos mostram o progresso e podem ser canceladas.
+- Painel e armazenamento cerca de três vezes mais rápidos com 300 000 ficheiros.
+- Erros de carregamento deixam de aparecer como listas vazias; campos e horários inválidos são assinalados.
+- Contraste do tema claro corrigido em todos os destaques.
 - Tabelas legíveis em janelas estreitas, histórico completo e erros de carregamento visíveis.
 
 ### Segurança
@@ -29,5 +35,7 @@
 - A importação de configuração deixou de poder reduzir proteções.
 - Repor uma cópia de segurança já não autoriza pastas novas nem altera as definições da Gemini.
 - Ficheiros `.sln` e `.csproj` protegidos como projeto.
+- Enviar o conteúdo completo à Gemini exige uma confirmação do sistema, e a Gemini respeita as categorias protegidas.
+- As cópias de segurança só podem ser lidas pela tua conta.
 - Limites de memória e de espaço na leitura e extração de arquivos.
 - Limpar o histórico ou repor um backup deixou de ser possível durante uma anulação.

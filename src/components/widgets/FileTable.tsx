@@ -79,6 +79,7 @@ export function FileTable({
         width: "110px",
         drop: 1,
         sortable: true,
+        descFirst: true,
         render: (x) => (
           <span className="text-text2 tabular-nums">
             {f.date(dateColumn === "created" ? x.createdAt : dateColumn === "accessed" ? x.accessedAt : x.modifiedAt)}

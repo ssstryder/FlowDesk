@@ -36,7 +36,7 @@ export function PreviewPanel({ path, onClose }: { path: string; onClose: () => v
       </div>
       <footer className="grid grid-cols-2 gap-2 border-t border-line p-3">
         <Button icon={Eye} onClick={() => actions.quickLook(path)}>
-          Quick Look
+          {t("common.quickLook")}
         </Button>
         <Button icon={ExternalLink} onClick={() => actions.open(path)}>
           {t("common.open")}

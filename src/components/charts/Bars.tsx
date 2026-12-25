@@ -21,7 +21,7 @@ export function Bars({ bars }: { bars: Bar[] }) {
             <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-hover">
               <span
                 className="block h-full min-w-0.5 rounded-full"
-                style={{ width: `${(b.value / max) * 100}%`, background: b.color ?? "var(--accent)" }}
+                style={{ width: `${(b.value / max) * 100}%`, background: b.color ?? "var(--c-accent)" }}
               />
             </span>
           </>

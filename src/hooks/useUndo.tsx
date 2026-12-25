@@ -20,6 +20,7 @@ export function useUndo() {
     void confirm({
       title: t("history.undonePartial", { reverted: o.reverted, skipped: o.skipped.length }),
       confirmLabel: t("common.done"),
+      info: true,
       body: (
         <ul className="max-h-64 space-y-2 overflow-auto">
           {o.skipped.map((s) => (

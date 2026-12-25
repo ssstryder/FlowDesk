@@ -47,6 +47,7 @@ export function SessionsView({ onOpen }: { onOpen: (id: string) => void }) {
       header: t("common.date"),
       width: "minmax(140px,166px)",
       sortable: true,
+      descFirst: true,
       render: (s) => <span className="tabular-nums">{f.dateTime(s.startedAt)}</span>,
     },
     {

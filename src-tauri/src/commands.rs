@@ -56,8 +56,15 @@ fn open_json(app: &AppHandle) -> Result<Option<Vec<u8>>> {
     }
     Ok(Some(std::fs::read(p)?))
 }
+/// Confirmação nativa, que nada na interface web consegue dar pelo utilizador.
+fn confirm(app: &AppHandle, title: &str, body: &str, ok: &str, cancel: &str) -> bool {
+    // Sem a janela à vista não há onde pedir a confirmação.
+    let Some(w) = app.get_webview_window(MAIN) else { return false };
+    let ask = app.dialog().message(body).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok.into(), cancel.into()));
+    ask.parent(&w).blocking_show()
+}
 fn stamp() -> String {
-    now()[..10].to_string()
+    local_day(&now())
 }
 
 #[tauri::command(async)]
@@ -69,7 +76,7 @@ pub fn bootstrap(app: AppHandle, e: E) -> Result<Value> {
 }
 #[tauri::command(async)]
 pub fn update_settings(app: AppHandle, e: E, settings: Settings) -> Result<Settings> {
-    let s = e.update_settings(settings)?;
+    let s = e.update_settings_confirmed(settings, |[title, body, ok, cancel]| confirm(&app, title, body, ok, cancel))?;
     diagnostics::set_level(&s.data.log_level);
     windows::apply_theme(&app, &s);
     Ok(s)
@@ -362,11 +369,7 @@ pub fn space_reveal(e: E, scan_id: String, id: u32) -> Result<()> {
 #[tauri::command(async)]
 pub fn space_trash(app: AppHandle, e: E, scan_id: String, ids: Vec<u32>) -> Result<Option<SpaceTrashOutcome>> {
     let (title, body, ok, cancel) = e.space_trash_prompt(&scan_id, &ids)?;
-    // Sem a janela à vista não há onde pedir a confirmação.
-    let Some(w) = app.get_webview_window(MAIN) else { return Ok(None) };
-    let ask = app.dialog().message(body).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok, cancel));
-    let yes = ask.parent(&w).blocking_show();
-    yes.then(|| e.space_trash(&scan_id, &ids)).transpose()
+    confirm(&app, &title, &body, &ok, &cancel).then(|| e.space_trash(&scan_id, &ids)).transpose()
 }
 #[tauri::command(async)]
 pub fn duplicate_groups(e: E, offset: i64, limit: i64) -> Result<Page<DuplicateGroup>> {

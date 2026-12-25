@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 const FORMAT: u32 = 1;
 
 crate::ipc! {
-    struct BackupInfo { id: String, path: String, created_at: String, size: u64, valid: bool, schema_version: i64, automatic: bool }
+    struct BackupInfo { id: String, path: String, created_at: String, size: u64, valid: bool, schema_version: i64, automatic: bool, other_mac: bool }
     /// `available` é falso quando a pasta escolhida desapareceu, por exemplo com um disco externo desligado.
     struct BackupFolder { path: String, custom: bool, available: bool }
     struct ImportPreview { token: String, format_version: u32, rules: usize, categories: usize, profiles: usize, locations: usize, has_settings: bool, new_locations: Vec<String>, kept_locations: Vec<String>, new_destinations: Vec<String>, warnings: Vec<String> }
@@ -68,7 +68,10 @@ impl Engine {
             return err("path_forbidden", "pasta de backups");
         }
         let dir = if real.file_name().is_some_and(|n| n == BACKUP_FOLDER) { real } else { real.join(BACKUP_FOLDER) };
-        match std::fs::create_dir(&dir) {
+        let mut new = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut new, 0o700);
+        match new.create(&dir) {
             Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e.into()),
             _ if !real_dir(&dir) => return err("path_forbidden", "pasta de backups"),
             _ => {}
@@ -90,7 +93,8 @@ impl Engine {
         [Some(inside), custom].into_iter().flatten().find(|p| p.symlink_metadata().is_ok_and(|m| m.is_file())).ok_or_else(|| AppError::code("not_found"))
     }
     pub fn backup_now(&self, kind: &str) -> Result<BackupInfo> {
-        let id = format!("{}-{kind}", stamp(chrono::Utc::now()));
+        // Uma pasta partilhada pode ter cópias automáticas de vários Macs: o nome diz de qual é cada uma.
+        let id = if kind == "auto" { format!("{}-{}-auto", stamp(chrono::Utc::now()), self.install_id()?) } else { format!("{}-{kind}", stamp(chrono::Utc::now())) };
         // As cópias de segurança internas (antes de restaurar, importar ou limpar) nunca dependem de um disco externo.
         let dir = match self.custom_backup_dir() {
             Some(d) if kind == "manual" || kind == "auto" => match real_dir(&d) {
@@ -113,7 +117,18 @@ impl Engine {
         self.changed("backups");
         Ok(i)
     }
+    /// Identifica esta instalação nos nomes das cópias automáticas.
+    fn install_id(&self) -> Result<String> {
+        if let Some(i) = self.db.get_setting::<String>(INSTALL_KEY)? {
+            return Ok(i);
+        }
+        let i = new_id()[..8].to_string();
+        self.db.set_setting(INSTALL_KEY, &i)?;
+        Ok(i)
+    }
+    /// As cópias automáticas de outro Mac vêm assinaladas: são precisas para mudar de Mac.
     pub fn backups(&self) -> Result<Vec<BackupInfo>> {
+        let me = self.install_id()?;
         let is_db = |f: &std::fs::DirEntry| f.path().extension().is_some_and(|x| x == "db") && f.file_type().is_ok_and(|t| t.is_file());
         let mut files: Vec<PathBuf> = std::fs::read_dir(self.backup_dir())?.flatten().filter(is_db).map(|f| f.path()).collect();
         // Na pasta do utilizador só contam os ficheiros com o nome que o FlowDesk dá aos seus backups.
@@ -122,6 +137,9 @@ impl Engine {
             files.extend(found.filter(|p| p.file_stem().is_some_and(|s| ours(&s.to_string_lossy()))));
         }
         let mut v: Vec<BackupInfo> = files.iter().filter_map(|p| inspect(p).ok()).collect();
+        for b in &mut v {
+            b.other_mac = origin(&b.id).is_some_and(|o| o != me);
+        }
         v.sort_by(|a, b| b.id.cmp(&a.id));
         Ok(v)
     }
@@ -142,6 +160,7 @@ impl Engine {
         }
         self.backup_now("prerestore")?;
         let trust = Trust {
+            install: self.install_id()?,
             folder: self.db.get_setting("backup_dir")?,
             ai: self.settings().ai,
             locations: self.locations()?.into_iter().map(|l| (l.path, l.settings.ai_allowed)).collect(),
@@ -168,7 +187,7 @@ impl Engine {
             _ => return Ok(()),
         };
         // Corre a cada minuto: decide só pelo nome, sem abrir nem verificar os backups.
-        let auto = self.auto_backups();
+        let auto = self.auto_backups()?;
         let (now, limit) = (chrono::Utc::now(), chrono::Utc::now() - chrono::Duration::days(days));
         if auto.iter().any(|id| (stamp(limit)..=stamp(now)).contains(&id[..18].to_string())) {
             return Ok(());
@@ -193,17 +212,20 @@ impl Engine {
         }
         Ok(())
     }
-    /// Backups automáticos completos, do mais recente para o mais antigo.
-    fn auto_backups(&self) -> Vec<String> {
-        let dirs = [Some(self.backup_dir()), self.custom_backup_dir().filter(|d| real_dir(d))];
+    /// Backups automáticos completos deste Mac, do mais recente para o mais antigo.
+    fn auto_backups(&self) -> Result<Vec<String>> {
+        let (me, inside) = (self.install_id()?, self.backup_dir());
+        let dirs = [Some(inside.clone()), self.custom_backup_dir().filter(|d| real_dir(d))];
         let files = dirs.into_iter().flatten().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten().map(|f| f.path());
+        // Sem origem no nome, só é de certeza nosso o que está na pasta interna: numa pasta escolhida pode ser de outro Mac.
+        let mine = |p: &PathBuf| p.file_stem().is_some_and(|s| origin(&s.to_string_lossy()).map_or_else(|| p.starts_with(&inside), |o| o == me));
         let mut v: Vec<String> = files
-            .filter(|p| p.extension().is_some_and(|x| x == "db") && whole(p))
+            .filter(|p| p.extension().is_some_and(|x| x == "db") && mine(p) && whole(p))
             .filter_map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
             .filter(|id| ours(id) && id.ends_with("-auto"))
             .collect();
         v.sort_by(|a, b| b.cmp(a));
-        v
+        Ok(v)
     }
 
     pub fn export_config(&self) -> Result<Vec<u8>> {
@@ -243,6 +265,9 @@ impl Engine {
         }
         if let Some(s) = e.settings.clone() {
             s.sanitized()?;
+        }
+        if cyclic(&e.categories) {
+            return err("import_invalid", "categorias em ciclo");
         }
         let mut warnings: Vec<String> = e.locations.iter().filter(|l| !Path::new(&l.path).is_dir()).map(|l| l.path.clone()).collect();
         warnings.extend(e.rules.iter().filter(|r| crate::rules::validate(r).is_err()).map(|r| r.name.clone()));
@@ -354,7 +379,12 @@ impl Engine {
             r.id = None;
             // Uma regra importada nunca atua sem o utilizador a rever e ativar.
             r.enabled = false;
-            r.location_ids = r.location_ids.iter().filter_map(|l| locs.get(l).cloned()).collect();
+            let known: Vec<String> = r.location_ids.iter().filter_map(|l| locs.get(l).cloned()).collect();
+            // Uma lista vazia quer dizer "todas as localizações". Se nenhuma existe neste Mac, ficam os identificadores
+            // originais, que não correspondem a nada, até o utilizador escolher onde a regra se aplica.
+            if !known.is_empty() {
+                r.location_ids = known;
+            }
             for a in &mut r.actions {
                 if let Action::MoveToFolder { destination_id, .. } = a
                     && let Some(d) = dest.get(destination_id)
@@ -408,7 +438,7 @@ impl Engine {
             "factory" => {
                 self.backup_now("prefactory")?;
                 run(&format!("{HISTORY}{INDEX} DELETE FROM classification_cache; DELETE FROM search_history; DELETE FROM rules; DELETE FROM locations; DELETE FROM authorized_destinations; DELETE FROM protection_profiles;
-                    DELETE FROM managed_folders; DELETE FROM extension_mappings; DELETE FROM notifications; DELETE FROM reports; DELETE FROM ai_usage; DELETE FROM ai_request_metadata; DELETE FROM app_settings;
+                    DELETE FROM managed_folders; DELETE FROM extension_mappings; DELETE FROM notifications; DELETE FROM reports; DELETE FROM ai_usage; DELETE FROM ai_request_metadata; DELETE FROM app_settings WHERE key<>'{INSTALL_KEY}';
                     UPDATE categories SET parent_id=NULL WHERE builtin=0; DELETE FROM categories WHERE builtin=0; UPDATE categories SET custom_name=NULL;"))?;
                 self.ai.delete_key(self)?;
                 self.reload_settings()?;
@@ -421,6 +451,7 @@ impl Engine {
 }
 /// O que o utilizador autorizou neste Mac. Um backup pode ter sido alterado e não o pode mudar.
 struct Trust {
+    install: String,
     folder: Option<String>,
     ai: crate::config::Ai,
     /// Caminho e permissão para usar a Gemini.
@@ -436,6 +467,7 @@ impl Trust {
         if let Some(f) = &self.folder {
             set("backup_dir", serde_json::to_string(f)?)?;
         }
+        set(INSTALL_KEY, serde_json::to_string(&self.install)?)?;
         set("monitoring_paused", "true".into())?;
         let old: Option<String> = c.query_row("SELECT value FROM app_settings WHERE key='settings'", [], |r| r.get(0)).optional()?;
         let mut s: Settings = old.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
@@ -501,9 +533,28 @@ fn real_dir(p: &Path) -> bool {
 fn named(id: &str) -> bool {
     id.split_once('-').is_some_and(|(d, _)| d.len() == 18 && d.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'T' } else { b.is_ascii_digit() }))
 }
-fn ours(id: &str) -> bool {
-    named(id) && (id.ends_with("-manual") || id.ends_with("-auto")) && id.matches('-').count() == 1
+/// Instalação que criou uma cópia automática: `20261225T101112345-1a2b3c4d-auto`. As versões anteriores não a indicavam.
+fn origin(id: &str) -> Option<&str> {
+    let o = id.get(19..)?.strip_suffix("-auto")?;
+    (o.len() == 8 && o.bytes().all(|b| b.is_ascii_hexdigit())).then_some(o)
 }
+fn ours(id: &str) -> bool {
+    named(id) && (matches!(&id[19..], "manual" | "auto") || origin(id).is_some())
+}
+/// Alguma categoria é, direta ou indiretamente, superior a si própria.
+fn cyclic(cats: &[Category]) -> bool {
+    let parent = |id: &str| cats.iter().find(|c| c.id == id).and_then(|c| c.parent_id.as_deref());
+    cats.iter().any(|c| {
+        let mut cur = parent(&c.id);
+        // Sem ciclos, chega-se ao topo em menos passos do que o número de categorias.
+        for _ in 0..cats.len() {
+            let Some(p) = cur else { return false };
+            cur = parent(p);
+        }
+        cur.is_some()
+    })
+}
+const INSTALL_KEY: &str = "install_id";
 fn input(r: Rule) -> RuleInput {
     RuleInput {
         id: Some(r.id),
@@ -529,6 +580,7 @@ fn inspect(p: &Path) -> Result<BackupInfo> {
         valid,
         schema_version: v,
         automatic: id.ends_with("-auto"),
+        other_mac: false,
         id,
     })
 }

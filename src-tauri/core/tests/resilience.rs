@@ -254,7 +254,8 @@ fn a_tampered_backup_grants_nothing() {
     let locs = e.engine.locations().unwrap();
     assert!(locs.iter().filter(|x| x.id != l.id).all(|x| !x.enabled && x.settings.watch.mode == "off"));
     assert!(locs.iter().any(|x| x.id == l.id && x.enabled));
-    assert!(!e.engine.destination("d1").unwrap().exists);
+    let d = e.engine.destination("d1").unwrap();
+    assert!(d.exists && d.unconfirmed, "a pasta existe, falta confirmá-la");
     let u = e.engine.undo_session(&s.id).unwrap();
     assert!(u.reverted == 0 && u.skipped[0].error.is("location_protected"), "{:?}", u.skipped);
 
@@ -265,7 +266,7 @@ fn a_tampered_backup_grants_nothing() {
     e.engine.update_location("x3", enable()).unwrap();
     assert!(e.engine.authorize(&other.to_string_lossy()).is_ok());
     let d = e.engine.add_destination(&e.p("home/Music"), "custom").unwrap();
-    assert!(d.id == "d1" && d.exists);
+    assert!(d.id == "d1" && d.exists && !d.unconfirmed);
 }
 #[test]
 fn a_legitimate_restore_keeps_what_was_authorized_and_undo_still_works() {
@@ -284,7 +285,7 @@ fn a_legitimate_restore_keeps_what_was_authorized_and_undo_still_works() {
     e.settings(|s| s.ai.enabled = true);
     e.engine.restore_backup(&b.id).unwrap();
     let x = e.engine.location(&l.id).unwrap();
-    assert!(x.enabled && x.settings.watch.mode == "instant" && e.engine.destination(&d.id).unwrap().exists);
+    assert!(x.enabled && x.settings.watch.mode == "instant" && !e.engine.destination(&d.id).unwrap().unconfirmed);
     assert!(e.engine.settings().ai.enabled, "a configuração da Gemini é a deste Mac");
     assert_eq!(e.engine.undo_session(&s.id).unwrap().reverted, 1);
     assert!(e.has("in/a.mp3"));
@@ -296,4 +297,315 @@ fn a_legitimate_restore_keeps_what_was_authorized_and_undo_still_works() {
     let x = e.engine.add_location(&e.p("in"), "custom").unwrap();
     assert!(x.id == l.id && x.enabled && x.settings.destination_mode == "central" && x.settings.watch.mode == "off");
     assert!(names(&e.p("data/tmp")).is_empty());
+}
+
+/// Corre a monitorização até `done`, com um limite de tempo.
+fn watch(e: &Env, id: &str, limit: usize, done: impl Fn() -> bool) -> bool {
+    e.configure(id, |s| (s.watch.mode, s.watch.max_files_per_run) = ("interval".into(), limit));
+    e.engine.db.lock().execute("UPDATE locations SET last_auto_run_at='2020-01-01T00:00:00.000Z'", []).unwrap();
+    e.engine.start_watcher();
+    let start = Instant::now();
+    while !done() && start.elapsed() < Duration::from_secs(20) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    e.engine.stop_watcher();
+    done()
+}
+#[test]
+fn files_left_in_place_do_not_use_up_the_automatic_limit() {
+    let e = Env::new();
+    e.settings(|s| s.organization.unknown_behavior = "leave".into());
+    for n in 0..3 {
+        e.file(&format!("in/a{n}.xyz123"), "x");
+    }
+    for n in 0..3 {
+        e.file(&format!("in/z{n}.mp3"), n.to_string());
+    }
+    let l = e.location();
+    let left = || (0..3).filter(|n| e.has(&format!("in/z{n}.mp3"))).count();
+    assert!(watch(&e, &l.id, 2, || left() < 3 && !e.engine.tasks.busy()), "{:#?}", e.tree());
+    let s = e.engine.sessions(0, 10).unwrap().items.remove(0);
+    assert_eq!((s.moved, left()), (2, 1), "o limite continua a valer para o que é movido");
+}
+#[test]
+fn a_file_dated_in_the_future_is_organized_once_nobody_writes_to_it() {
+    let e = Env::new();
+    let p = e.file("in/a.mp3", "x");
+    let future = std::time::SystemTime::now() + Duration::from_secs(86_400 * 400);
+    std::fs::File::options().write(true).open(&p).unwrap().set_modified(future).unwrap();
+    let l = e.location();
+    let reason = || common::item(&e.simulate(&l.id), "a.mp3").reason.code.clone();
+    assert_eq!(reason(), "unstable", "acabou de ser alterado");
+    std::thread::sleep(Duration::from_millis(2100));
+    assert_eq!(e.organize(&l.id).moved, 1);
+}
+
+fn category(id: &str, parent: Option<&str>) -> serde_json::Value {
+    serde_json::json!({ "id": id, "parentId": parent, "namePt": id, "nameEn": id, "customName": null, "icon": "folder", "color": "#888888", "builtin": false, "fileCount": 0, "totalSize": 0 })
+}
+#[test]
+fn category_cycles_are_refused_and_never_hang() {
+    let e = Env::new();
+    let mut j: serde_json::Value = serde_json::from_slice(&e.engine.export_config().unwrap()).unwrap();
+    j["categories"] = serde_json::json!([category("ca", Some("cb")), category("cb", Some("ca"))]);
+    assert!(e.engine.preview_import(j.to_string().as_bytes()).unwrap_err().is("import_invalid"));
+    j["categories"] = serde_json::json!([category("ca", None), category("ca.cb", Some("ca"))]);
+    e.engine.preview_import(j.to_string().as_bytes()).unwrap();
+    // Um ciclo que já esteja guardado.
+    e.engine.db.lock().execute("UPDATE categories SET parent_id='audio' WHERE id='audio'", []).unwrap();
+    e.file("in/a.mp3", "x");
+    let l = e.location();
+    let t = e.engine.organize(&l.id).unwrap();
+    let start = Instant::now();
+    while e.engine.tasks.list()[0].state != "completed" {
+        // Sair logo: o ciclo infinito consumiria toda a memória.
+        if start.elapsed() > Duration::from_secs(5) {
+            eprintln!("a resolução da categoria não termina");
+            std::process::exit(1);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(e.wait(&t).state, "completed");
+    assert!(!e.has("in/a.mp3"));
+}
+#[test]
+fn an_imported_rule_for_a_missing_location_applies_nowhere() {
+    let e = Env::new();
+    let l = e.location();
+    let mut r = e.rule("só ali", serde_json::json!([{ "type": "condition", "field": "name", "op": "contains", "value": "a" }]), serde_json::json!([{ "type": "ignore" }]));
+    r.location_ids = vec![l.id.clone()];
+    let input = |r: &flowdesk_core::domain::Rule| serde_json::from_value(serde_json::to_value(r).unwrap()).unwrap();
+    e.engine.save_rule(input(&r)).unwrap();
+    let mut j: serde_json::Value = serde_json::from_slice(&e.engine.export_config().unwrap()).unwrap();
+    j["locations"] = serde_json::json!([]);
+    e.engine.delete_rule(&r.id).unwrap();
+    let p = e.engine.preview_import(j.to_string().as_bytes()).unwrap();
+    e.engine.apply_import(&p.token).unwrap();
+    let mut r = e.engine.rules().unwrap().remove(0);
+    assert!(!r.enabled && !r.location_ids.is_empty());
+    // Mesmo ligada, não se aplica a uma localização que não lhe pertence.
+    r.enabled = true;
+    r.location_ids = r.location_ids.iter().map(|i| if *i == l.id { "outra".into() } else { i.clone() }).collect();
+    e.engine.save_rule(input(&r)).unwrap();
+    e.file("in/a.mp3", "x");
+    assert_eq!(e.organize(&l.id).moved, 1);
+}
+
+#[test]
+fn two_macs_can_share_a_backup_folder() {
+    let (a, b) = (Env::new(), Env::new());
+    let shared = a.p("out");
+    for e in [&a, &b] {
+        e.settings(|s| (s.data.backup_frequency, s.data.backup_retention) = ("daily".into(), 1));
+        e.engine.set_backup_folder(Some(&shared)).unwrap();
+    }
+    let dir = PathBuf::from(a.engine.backup_folder().path);
+    let theirs = a.engine.backup_now("auto").unwrap();
+    // Cópia automática antiga, de uma versão que não dizia de que Mac era.
+    let old = id_days_ago(30);
+    std::fs::copy(&theirs.path, dir.join(format!("{old}.db"))).unwrap();
+    b.engine.scheduled_backup().unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    let have = names(&dir);
+    assert_eq!(have.len(), 3, "a cópia do outro Mac não conta como feita: {have:?}");
+    let mine = b.engine.backups().unwrap();
+    assert!(mine.iter().any(|x| x.id == old && x.automatic && !x.other_mac) && mine.iter().any(|x| x.id == theirs.id && x.other_mac), "{mine:?}");
+    // A retenção só apaga as deste Mac.
+    let first = mine.iter().find(|x| x.id != old && !x.other_mac).unwrap().id.clone();
+    let aged = format!("{}{}", &id_days_ago(3)[..18], &first[18..]);
+    std::fs::rename(dir.join(format!("{first}.db")), dir.join(format!("{aged}.db"))).unwrap();
+    b.engine.scheduled_backup().unwrap();
+    let have = names(&dir);
+    assert!(have.len() == 3 && !have.contains(&format!("{aged}.db")) && have.contains(&format!("{old}.db")) && have.contains(&format!("{}.db", theirs.id)), "{have:?}");
+    b.engine.restore_backup(&old).unwrap();
+    // A cópia reposta é de outro Mac, mas a identidade continua a ser a deste.
+    let mine = b.engine.backups().unwrap();
+    assert!(mine.iter().any(|x| x.automatic && !x.other_mac && x.id.ends_with(&first[18..])) && mine.iter().any(|x| x.id == theirs.id && x.other_mac), "{mine:?}");
+}
+#[test]
+fn backups_are_private_to_the_user() {
+    let e = Env::new();
+    e.engine.set_backup_folder(Some(&e.p("out"))).unwrap();
+    let b = e.engine.backup_now("manual").unwrap();
+    let mode = |p: &Path| p.metadata().unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode(Path::new(&b.path)), mode(Path::new(&b.path).parent().unwrap())), (0o600, 0o700));
+}
+
+#[test]
+fn undo_last_skips_a_session_that_cannot_be_undone() {
+    let e = Env::new();
+    let l = e.location();
+    e.file("in/a.mp3", "a");
+    e.organize(&l.id);
+    std::thread::sleep(Duration::from_millis(5));
+    e.file("in/b.mp3", "b");
+    e.organize(&l.id);
+    let b = e.ops().into_iter().find(|o| o.original_name == "b.mp3").unwrap();
+    // Com o ficheiro aberto por outra aplicação, tentar mais tarde resolve: nada de desfazer outra sessão.
+    e.platform.busy.lock().insert(PathBuf::from(&b.dest_path));
+    assert_eq!(e.engine.undo_last().unwrap().reverted, 0);
+    e.platform.busy.lock().clear();
+    // Nem com o ficheiro alterado: o utilizador fica a saber porquê.
+    std::fs::rename(&b.dest_path, e.p("guardado")).unwrap();
+    std::fs::write(&b.dest_path, "outro conteúdo").unwrap();
+    let u = e.engine.undo_last().unwrap();
+    assert_eq!((u.reverted, u.skipped.len()), (0, 1));
+    std::fs::remove_file(&b.dest_path).unwrap();
+    let u = e.engine.undo_last().unwrap();
+    assert_eq!((u.reverted, u.skipped.len()), (1, 1));
+    assert!(e.has("in/a.mp3"));
+}
+#[test]
+fn pending_recovery_is_settled_when_the_disk_comes_back() {
+    let e = Env::new();
+    e.file("in/a.mp3", "a");
+    let l = e.location();
+    let d = e.engine.add_destination(&e.p("out"), "custom").unwrap();
+    e.configure(&l.id, |s| {
+        s.destination_mode = "central".into();
+        s.central_destination_id = Some(d.id);
+    });
+    e.organize(&l.id);
+    e.engine.db.lock().execute_batch("UPDATE file_operations SET state='moving',dest_dev=NULL,dest_ino=NULL; UPDATE organization_sessions SET state='running',moved=0").unwrap();
+    // Os dois discos desligados: não há conclusão possível.
+    for x in ["in", "out"] {
+        std::fs::rename(e.p(x), e.p(&format!("{x}-desligado"))).unwrap();
+    }
+    let e = e.restart();
+    assert_eq!(e.engine.recovery_items().unwrap().len(), 1);
+    for x in ["in", "out"] {
+        std::fs::rename(e.p(&format!("{x}-desligado")), e.p(x)).unwrap();
+    }
+    assert!(e.engine.recovery_items().unwrap().is_empty());
+    assert_eq!(e.ops()[0].state, "completed");
+    assert_eq!(e.engine.undo_last().unwrap().reverted, 1);
+}
+
+#[test]
+fn version_2_databases_get_the_new_indexes() {
+    let t = tempfile::tempdir().unwrap();
+    let p = t.path().join("flowdesk.db");
+    let c = Connection::open(&p).unwrap();
+    c.execute_batch("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL) STRICT; INSERT INTO schema_migrations VALUES (1,'x'),(2,'x');")
+        .unwrap();
+    c.execute_batch(include_str!("../migrations/0001_init.sql")).unwrap();
+    c.execute_batch(include_str!("../migrations/0002_similar.sql")).unwrap();
+    c.execute("INSERT INTO app_settings VALUES ('monitoring_paused','true')", []).unwrap();
+    drop(c);
+    let db = Db::open(&p).unwrap();
+    assert_eq!(db.get_setting::<bool>("monitoring_paused").unwrap(), Some(true));
+    let c = db.lock();
+    assert_eq!(version_of(&c).unwrap(), 3);
+    for q in [
+        "SELECT SUM(size) FROM (SELECT size,allocated,kind,category_id,extension,location_id FROM file_index GROUP BY dev,ino)",
+        "SELECT COUNT(f.id),SUM(f.size) FROM categories c LEFT JOIN file_index f ON f.category_id=c.id GROUP BY c.id",
+        "SELECT COUNT(*),SUM(size) FROM file_index WHERE kind='file' AND modified_at<'2020'",
+        "SELECT COUNT(*),SUM(size) FROM file_index WHERE kind='file' AND size>=9",
+    ] {
+        let plan: Vec<String> = c.prepare(&format!("EXPLAIN QUERY PLAN {q}")).unwrap().query_map([], |r| r.get(3)).unwrap().map(Result::unwrap).collect();
+        assert!(plan.iter().any(|x| x.contains("COVERING INDEX")), "{plan:?}");
+    }
+    drop(c);
+    assert!(names(t.path()).iter().any(|n| n.starts_with("flowdesk.pre-migration-v2-") && n.ends_with(".db")));
+}
+#[test]
+fn report_days_are_local_days() {
+    let e = Env::new();
+    // Meia-noite local num dia de hora de verão; em UTC ainda é o dia anterior.
+    let at = |m, d| {
+        let day = chrono::NaiveDate::from_ymd_opt(2026, m, d).unwrap().and_hms_opt(0, 0, 0).unwrap();
+        flowdesk_core::domain::fmt_time(day.and_local_timezone(chrono::Local).unwrap().to_utc())
+    };
+    let r = e.engine.create_report(&at(7, 1), &at(7, 9)).unwrap();
+    let pdf = lopdf::Document::load_mem(&e.engine.render_report(&r.id, "pdf", false).unwrap()).unwrap().extract_text(&[1]).unwrap();
+    assert!(pdf.contains("2026-07-01") && pdf.contains("2026-07-09"), "{pdf}");
+}
+#[test]
+fn cancelling_a_large_copy_leaves_only_the_original() {
+    let e = Env::new();
+    *e.platform.force_copy.lock() = true;
+    let p = e.p("in/grande.mp3");
+    std::fs::File::create(&p).unwrap().set_len(400 << 20).unwrap();
+    common::age(&p, 3600);
+    e.file("in/outro.mp3", "x");
+    let l = e.location();
+    let t = e.engine.organize(&l.id).unwrap();
+    let now = || e.engine.tasks.list().remove(0);
+    let start = Instant::now();
+    while !(now().stage == "copying" && now().processed > 0) {
+        assert!(now().state != "completed" && start.elapsed() < Duration::from_secs(20), "{:?}", now());
+        std::thread::yield_now();
+    }
+    assert_eq!(now().total, Some(400));
+    e.engine.tasks.cancel(&t).unwrap();
+    assert_eq!(e.wait(&t).state, "cancelled");
+    assert!(e.ops().iter().all(|o| o.state == "cancelled"), "{:?}", e.ops());
+    assert_eq!(p.metadata().unwrap().len(), 400 << 20);
+    let left: Vec<String> = e.tree().into_keys().collect();
+    assert_eq!(left, ["in/grande.mp3", "in/outro.mp3"]);
+}
+#[test]
+fn the_destination_folder_is_not_reread_for_every_file() {
+    let e = Env::new();
+    let l = e.location();
+    let run = |from: usize, n: usize| {
+        for i in from..from + n {
+            e.file(&format!("in/m{i:05}.mp3"), i.to_string());
+        }
+        assert_eq!(e.organize(&l.id).moved as usize, n);
+    };
+    run(0, 1);
+    // Enche a pasta de destino: mover poucos ficheiros não pode depender do que já lá está.
+    let dir = PathBuf::from(&e.ops()[0].dest_path).parent().unwrap().to_path_buf();
+    for i in 0..20_000 {
+        std::fs::File::create(dir.join(format!("x{i}"))).unwrap();
+    }
+    let start = Instant::now();
+    std::fs::read_dir(&dir).unwrap().flatten().for_each(|f| drop(f.file_name()));
+    let one = start.elapsed();
+    let start = Instant::now();
+    run(1, 300);
+    assert!(start.elapsed() < one * 150, "{:?} para uma leitura de {one:?}", start.elapsed());
+}
+#[test]
+fn full_content_needs_the_native_confirmation() {
+    let e = Env::new();
+    let raise = |answer: Option<bool>| {
+        let mut s = e.engine.settings();
+        s.ai.privacy_level = 3;
+        // A interface não se pode dar a si própria a confirmação.
+        s.ai.full_content_acknowledged = true;
+        s.ai.daily_limit += 1;
+        e.engine.update_settings_confirmed(s, |_| answer.expect("não devia perguntar")).unwrap()
+    };
+    let before = e.engine.settings().ai;
+    let s = raise(Some(false)).ai;
+    assert_eq!((s.privacy_level, s.full_content_acknowledged, s.daily_limit), (before.privacy_level, false, before.daily_limit + 1));
+    let s = raise(Some(true)).ai;
+    assert_eq!((s.privacy_level, s.full_content_acknowledged), (3, true));
+    assert_eq!(raise(None).ai.privacy_level, 3, "já confirmado");
+    let mut s = e.engine.settings();
+    s.ai.privacy_level = 1;
+    assert!(!e.engine.update_settings_confirmed(s, |_| unreachable!()).unwrap().ai.full_content_acknowledged);
+    assert_eq!(raise(Some(false)).ai.privacy_level, 1, "voltar a subir pergunta outra vez");
+}
+#[test]
+fn an_automatic_run_never_sends_more_files_than_its_limit() {
+    let mut e = Env::with(common::Mock::new(|b| common::answer(b, "documents.work", 0.1)));
+    e.engine.ai.set_key(&e.engine, "chave-de-teste-0000000000000000").unwrap();
+    e.settings(|s| {
+        s.organization.unknown_behavior = "leave".into();
+        (s.ai.enabled, s.ai.privacy_level) = (true, 1);
+    });
+    for n in 0..6 {
+        e.file(&format!("in/a{n}.xyz123"), "x");
+    }
+    let l = e.location();
+    let sent = |e: &Env| e.mock.sent.lock().iter().map(|b| common::ids(b).len()).sum::<usize>();
+    // As respostas guardadas não contam: a execução seguinte trata dos ficheiros que faltavam.
+    for total in [2, 4] {
+        let done = watch(&e, &l.id, 2, || sent(&e) >= total && !e.engine.tasks.busy());
+        assert_eq!((done, sent(&e)), (true, total));
+        e = e.restart();
+    }
 }

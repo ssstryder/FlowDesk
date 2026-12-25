@@ -164,15 +164,6 @@ impl Compiled {
     pub fn matches(&self, f: &Facts) -> bool {
         eval(&self.root, f, chrono::Utc::now())
     }
-    pub fn needs_content(&self) -> bool {
-        fn walk(n: &Node) -> bool {
-            match n {
-                Node::Leaf { field, .. } => field == "metadata",
-                Node::Group { nodes, .. } => nodes.iter().any(walk),
-            }
-        }
-        walk(&self.root)
-    }
 }
 
 /// Regras que protegem ou ignoram prevalecem sobre as de organização, seja qual for a prioridade.

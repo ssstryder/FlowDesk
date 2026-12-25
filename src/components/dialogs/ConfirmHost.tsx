@@ -15,7 +15,7 @@ function ConfirmDialog() {
   const { request, settle } = useConfirm();
   const [typed, setTyped] = useState("");
   if (!request) return null;
-  const { title, body, confirmLabel, danger, typed: word } = request;
+  const { title, body, confirmLabel, danger, info, typed: word } = request;
   const blocked = word !== undefined && typed.trim().toLowerCase() !== word.toLowerCase();
   return (
     <Dialog
@@ -25,10 +25,17 @@ function ConfirmDialog() {
       onClose={() => settle(false)}
       footer={
         <>
-          <Button onClick={() => settle(false)} data-autofocus={word === undefined || undefined}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant={danger ? "danger" : "primary"} disabled={blocked} onClick={() => settle(true)}>
+          {!info && (
+            <Button onClick={() => settle(false)} data-autofocus={word === undefined || undefined}>
+              {t("common.cancel")}
+            </Button>
+          )}
+          <Button
+            data-autofocus={info || undefined}
+            variant={danger ? "danger" : "primary"}
+            disabled={blocked}
+            onClick={() => settle(true)}
+          >
             {confirmLabel}
           </Button>
         </>

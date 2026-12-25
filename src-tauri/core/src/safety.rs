@@ -3,9 +3,15 @@ use crate::domain::{Exclusion, Profile, Reason};
 use crate::errors::{Result, err};
 use crate::filesystem::names;
 use crate::platform::{FileKind, FsMeta, Platform};
+use parking_lot::Mutex;
 use regex::Regex;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// Um projeto que apareça numa pasta a meio de uma execução é notado ao fim deste tempo.
+const MARKER_MEMORY: Duration = Duration::from_secs(1);
 
 const PACKAGES: &[&str] = &[
     "app",
@@ -275,6 +281,7 @@ pub struct Guard {
     profile: ExclusionSet,
     pub profile_data: Profile,
     nested: Vec<PathBuf>,
+    markers: Mutex<HashMap<PathBuf, (Instant, Option<String>)>>,
 }
 
 pub fn is_package(name: &str) -> bool {
@@ -310,6 +317,7 @@ impl Guard {
             profile_data: profile,
             nested,
             platform,
+            markers: Mutex::default(),
         })
     }
 
@@ -354,6 +362,22 @@ impl Guard {
         Ok(())
     }
 
+    /// Categoria (ou uma acima dela) que o perfil manda deixar onde está.
+    pub fn protects_category(&self, category: &str) -> bool {
+        self.profile_data.protected_categories.iter().any(|p| category == p || category.strip_prefix(p.as_str()).is_some_and(|r| r.starts_with('.')))
+    }
+    /// `project_marker` com memória curta: cada movimentação pergunta pela mesma pasta de destino, que pode ter milhares de ficheiros.
+    fn marker(&self, dir: &Path) -> Option<String> {
+        let mut known = self.markers.lock();
+        match known.get(dir) {
+            Some((t, m)) if t.elapsed() < MARKER_MEMORY => m.clone(),
+            _ => {
+                let m = project_marker(dir);
+                known.insert(dir.into(), (Instant::now(), m.clone()));
+                m
+            }
+        }
+    }
     /// Regras comuns a ficheiros e pastas.
     fn common(&self, path: &Path, m: &FsMeta) -> Option<Reason> {
         let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
@@ -399,7 +423,7 @@ impl Guard {
         if is_package(&path.file_name().unwrap_or_default().to_string_lossy()) {
             return Some(Reason::new("package"));
         }
-        project_marker(path).map(|k| if k == ".git" { Reason::new("git") } else { Reason::with("project", "marker", k) })
+        self.marker(path).map(|k| if k == ".git" { Reason::new("git") } else { Reason::with("project", "marker", k) })
     }
 
     /// Motivo para não tocar num ficheiro. Não inclui a verificação de utilização, que é feita imediatamente antes de mover.

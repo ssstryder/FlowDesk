@@ -5,7 +5,7 @@ use crate::database::Db;
 use crate::domain::Faults;
 use crate::errors::Result;
 use crate::organizer::StoredPlan;
-use crate::platform::Platform;
+use crate::platform::{FsMeta, Identity, Platform};
 use crate::safety::Guard;
 use crate::tasks::TaskManager;
 use crate::watcher::WatcherState;
@@ -55,6 +55,8 @@ pub struct Engine {
     pub(crate) imports: Mutex<HashMap<String, crate::backup::Export>>,
     pub(crate) drops: Mutex<HashMap<String, Vec<PathBuf>>>,
     pub(crate) space: Mutex<Option<crate::space::Scan>>,
+    /// Ficheiros com datas no futuro: identidade e momento em que foram vistos assim pela primeira vez.
+    future: Mutex<HashMap<PathBuf, (Identity, Instant)>>,
     settings: RwLock<Settings>,
     battery: Mutex<Option<(Instant, Option<bool>)>>,
 }
@@ -85,6 +87,7 @@ impl Engine {
             imports: Mutex::default(),
             drops: Mutex::default(),
             space: Mutex::default(),
+            future: Mutex::default(),
             settings: RwLock::new(settings),
             battery: Mutex::default(),
         });
@@ -102,6 +105,39 @@ impl Engine {
         *self.settings.write() = s.clone();
         self.changed("settings");
         Ok(s)
+    }
+    /// Definições vindas da interface. Passar a enviar o conteúdo completo exige `confirm` (título, texto, botões), que tem de ser
+    /// um diálogo nativo; se o utilizador recusar, o nível fica como estava e o resto é guardado.
+    pub fn update_settings_confirmed(&self, mut s: Settings, confirm: impl FnOnce([&str; 4]) -> bool) -> Result<Settings> {
+        let old = self.settings().ai;
+        if s.ai.privacy_level != 3 {
+            s.ai.full_content_acknowledged = false;
+        } else if old.privacy_level == 3 {
+            s.ai.full_content_acknowledged = true;
+        } else {
+            // O resto tem de ser válido antes de incomodar o utilizador.
+            s.clone().sanitized()?;
+            let ok = confirm(if self.portuguese() {
+                [
+                    "Enviar o conteúdo completo dos ficheiros?",
+                    "No nível 3, o FlowDesk envia à Google o texto completo e as imagens dos ficheiros que precisam do Gemini, sem remover dados pessoais.",
+                    "Enviar conteúdo completo",
+                    "Cancelar",
+                ]
+            } else {
+                [
+                    "Send the full contents of files?",
+                    "At level 3, FlowDesk sends Google the full text and images of files that need Gemini, without removing personal data.",
+                    "Send full contents",
+                    "Cancel",
+                ]
+            });
+            s.ai.full_content_acknowledged = ok;
+            if !ok {
+                s.ai.privacy_level = old.privacy_level;
+            }
+        }
+        self.update_settings(s)
     }
     pub(crate) fn reload_settings(&self) -> Result<()> {
         *self.settings.write() = self.db.get_setting::<Settings>("settings")?.unwrap_or_default().sanitized().unwrap_or_default();
@@ -133,6 +169,24 @@ impl Engine {
             *b = Some((Instant::now(), self.platform.on_battery()));
         }
         b.as_ref().and_then(|x| x.1).unwrap_or(false)
+    }
+    /// Ninguém escreve neste ficheiro há pelo menos `wait`.
+    pub(crate) fn settled(&self, path: &Path, m: &FsMeta, wait: Duration) -> bool {
+        let age = |t: Option<std::time::SystemTime>| t.and_then(|t| t.elapsed().ok());
+        // Uma data de modificação no futuro (relógio da câmara errado) não diz nada: conta a que o sistema registou.
+        if let Some(a) = age(m.modified).or_else(|| age(m.changed)) {
+            return a >= wait;
+        }
+        // Num cartão FAT até essa vem do futuro: conta o tempo em que o ficheiro foi visto sem nenhuma alteração.
+        let mut seen = self.future.lock();
+        seen.retain(|_, (_, t)| t.elapsed() < Duration::from_secs(86_400));
+        match seen.get(path) {
+            Some((i, t)) if *i == m.identity() => t.elapsed() >= wait,
+            _ => {
+                seen.insert(path.into(), (m.identity(), Instant::now()));
+                false
+            }
+        }
     }
     pub fn app_dirs(&self) -> Vec<PathBuf> {
         let mut v = vec![self.data_dir.clone(), self.log_dir.clone()];

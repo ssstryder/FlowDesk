@@ -13,6 +13,8 @@ export interface Column<T> {
   drop?: number;
   align?: "right";
   sortable?: boolean;
+  /** The first click shows the highest first. Numbers, which align right, always do; text goes from A to Z. */
+  descFirst?: boolean;
   render: (row: T) => ReactNode;
 }
 export interface Sort {
@@ -157,7 +159,9 @@ export function VirtualTable<T>(props: Props<T>) {
                 {c.sortable && onSort ? (
                   <button
                     type="button"
-                    onClick={() => onSort({ id: c.id, desc: sorted ? !sort.desc : true })}
+                    onClick={() =>
+                      onSort({ id: c.id, desc: sorted ? !sort.desc : (c.descFirst ?? c.align === "right") })
+                    }
                     className={cn("inline-flex items-center gap-1 rounded-sm hover:text-text", sorted && "text-text")}
                   >
                     {c.header}

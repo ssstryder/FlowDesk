@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { ErrorState } from "@/components/feedback/states";
 import { useSearch } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/useDebounced";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -44,6 +45,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     { id: "actions", entries: matching },
   ].filter((g) => g.entries.length > 0);
   const flat = groups.flatMap((g) => g.entries);
+  const failed = needle !== "" && hits.data === undefined && hits.error;
   const active = Math.min(index, flat.length - 1);
 
   const choose = (entry: PaletteEntry | undefined) => {
@@ -55,7 +57,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (e.key === "Escape") onClose();
     else if (e.key === "ArrowDown") setIndex((active + 1) % Math.max(1, flat.length));
     else if (e.key === "ArrowUp") setIndex((active - 1 + flat.length) % Math.max(1, flat.length));
-    else if (e.key === "Enter") choose(flat[active]);
+    else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) choose(flat[active]);
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -94,8 +96,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             className="h-12 flex-1 bg-transparent text-lg outline-none"
           />
         </div>
+        {failed && <ErrorState compact error={failed} onRetry={() => void hits.refetch()} />}
         <div id={`${id}-list`} role="listbox" aria-label={t("palette.title")} className="min-h-0 overflow-auto p-1.5">
-          {flat.length === 0 && (
+          {flat.length === 0 && !failed && (
             <p className="px-3 py-8 text-center text-text2">
               {hits.isFetching ? t("common.loading") : t("palette.empty")}
             </p>

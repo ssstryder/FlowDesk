@@ -37,7 +37,11 @@ export const useSpaceLevel = (scanId: string, id: number) =>
     placeholderData: keepPreviousData,
   });
 export const useNotifications = (limit = 100) =>
-  useQuery({ queryKey: ["notifications", limit], queryFn: () => api.notifications(0, limit) });
+  useQuery({
+    queryKey: ["notifications", limit],
+    queryFn: () => api.notifications(0, limit),
+    placeholderData: keepPreviousData,
+  });
 export const useAiStatus = () => useQuery({ queryKey: ["ai", "status"], queryFn: api.aiStatus });
 export const useAiUsage = (days: number) =>
   useQuery({ queryKey: ["ai", "usage", days], queryFn: () => api.aiUsage(days) });
@@ -87,7 +91,6 @@ function usePaged<T>(
     },
   };
 }
-export type Paged<T> = ReturnType<typeof usePaged<T>>;
 
 export const useFiles = (filter: Omit<FileFilter, "offset" | "limit">) =>
   usePaged(["files", filter], (offset, limit) => api.files({ ...filter, offset, limit }));

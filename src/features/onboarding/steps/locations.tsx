@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryView } from "@/components/feedback/states";
 import { Notice } from "@/components/feedback/Notice";
 import { Row } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Fields";
@@ -11,13 +12,11 @@ import { useAction } from "@/hooks/useAction";
 import { useProfileName } from "@/hooks/useProfileName";
 import { cn } from "@/lib/cn";
 import { api } from "@/services/api";
-import type { Location, LocationSettings } from "@/types/ipc";
-
-const useList = () => useLocations().data ?? [];
+import type { Location, LocationSettings, ProtectionProfile } from "@/types/ipc";
 
 export function LocationsStep() {
   const { t } = useTranslation();
-  const custom = useList().filter((l) => l.kind === "custom");
+  const custom = (useLocations().data ?? []).filter((l) => l.kind === "custom");
   return (
     <div className="space-y-4">
       <StandardLocations />
@@ -40,9 +39,17 @@ const saveSettings = (l: Location, patch: Partial<LocationSettings>) =>
   api.updateLocation(l.id, { settings: { ...l.settings, ...patch } });
 
 export function ProtectionStep() {
+  const profiles = useProfiles();
+  const locations = useLocations();
+  return (
+    <QueryView query={profiles}>
+      {(p) => <QueryView query={locations}>{(l) => <Protection profiles={p} locations={l} />}</QueryView>}
+    </QueryView>
+  );
+}
+
+function Protection({ profiles, locations }: { profiles: ProtectionProfile[]; locations: Location[] }) {
   const { t } = useTranslation();
-  const locations = useList();
-  const profiles = useProfiles().data ?? [];
   const nameOf = useProfileName();
   const [picked, setPicked] = useState<string | null>(null);
   const current = picked ?? locations[0]?.settings.profileId ?? "default";
@@ -61,7 +68,7 @@ export function ProtectionStep() {
             <input
               type="radio"
               name="profile"
-              className="mt-1 accent-[var(--accent)]"
+              className="mt-1 accent-[var(--c-accent)]"
               checked={p.id === current}
               disabled={apply.isPending}
               onChange={() => {
@@ -89,29 +96,33 @@ export function ProtectionStep() {
 
 export function MonitoringStep() {
   const { t } = useTranslation();
-  const locations = useList();
+  const query = useLocations();
   const save = useAction(({ location: l, mode }: { location: Location; mode: LocationSettings["watch"]["mode"] }) =>
     saveSettings(l, { watch: withMode(l.settings.watch, mode) }),
   );
   return (
     <div className="space-y-4">
-      {locations.length ? (
-        <div className="card px-4">
-          {locations.map((l) => (
-            <Row key={l.id} label={l.name} hint={t(`watch.hints.${l.settings.watch.mode}`)}>
-              <Select
-                value={l.settings.watch.mode}
-                disabled={save.isPending}
-                label={t("onboarding.monitoring.modeFor", { name: l.name })}
-                onChange={(mode) => save.mutate({ location: l, mode })}
-                options={WATCH_MODES.map((m) => ({ value: m, label: t(`watch.modes.${m}`) }))}
-              />
-            </Row>
-          ))}
-        </div>
-      ) : (
-        <p className="text-text2">{t("onboarding.noLocations")}</p>
-      )}
+      <QueryView query={query}>
+        {(locations) =>
+          locations.length ? (
+            <div className="card px-4">
+              {locations.map((l) => (
+                <Row key={l.id} label={l.name} hint={t(`watch.hints.${l.settings.watch.mode}`)}>
+                  <Select
+                    value={l.settings.watch.mode}
+                    disabled={save.isPending}
+                    label={t("onboarding.monitoring.modeFor", { name: l.name })}
+                    onChange={(mode) => save.mutate({ location: l, mode })}
+                    options={WATCH_MODES.map((m) => ({ value: m, label: t(`watch.modes.${m}`) }))}
+                  />
+                </Row>
+              ))}
+            </div>
+          ) : (
+            <p className="text-text2">{t("onboarding.noLocations")}</p>
+          )
+        }
+      </QueryView>
       <Notice>{t("monitoring.onlyRunning")}</Notice>
     </div>
   );

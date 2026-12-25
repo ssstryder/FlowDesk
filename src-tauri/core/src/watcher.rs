@@ -182,6 +182,7 @@ impl Engine {
         }
         if n % 60 == 5 {
             self.scheduled_backup()?;
+            self.recheck_recovery()?;
             self.schedule_index()?;
         }
         if self.monitoring_paused() {
@@ -358,9 +359,10 @@ impl Engine {
                 ready.retain(|f| relative(&root, f).is_none_or(|(rel, _)| !in_closed(&known, &rel) && known.get(&rel).is_none_or(|t| *t != mtime(f))));
             }
             // Confirma estabilidade real: um ficheiro ainda a crescer volta para a fila.
-            let (ok, later): (HashSet<_>, HashSet<_>) = ready.into_iter().filter(|p| p.symlink_metadata().is_ok_and(|m| m.is_file())).partition(|p| {
-                p.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|a| a >= wait) && self.platform.in_use(p) != Some(true)
-            });
+            let (ok, later): (HashSet<_>, HashSet<_>) = ready
+                .into_iter()
+                .filter(|p| p.symlink_metadata().is_ok_and(|m| m.is_file()))
+                .partition(|p| self.platform.metadata(p).is_ok_and(|m| self.settled(p, &m, wait)) && self.platform.in_use(p) != Some(true));
             let started = ok.is_empty() || self.auto(&l, Some(ok.clone()))?;
             let mut p = self.watch.pending.lock();
             for f in later.into_iter().chain(if started { HashSet::new() } else { ok }) {

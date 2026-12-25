@@ -45,7 +45,12 @@ export default function NotificationsPage() {
           <Button icon={Settings} variant="ghost" onClick={() => void navigate("/settings?section=notifications")}>
             {t("nav.settings")}
           </Button>
-          <Button icon={CheckCheck} disabled={!query.data?.unread} onClick={() => markAll.mutate()}>
+          <Button
+            icon={CheckCheck}
+            busy={markAll.isPending}
+            disabled={!query.data?.unread}
+            onClick={() => markAll.mutate()}
+          >
             {t("notifications.markAll")}
           </Button>
           <Button icon={Trash2} disabled={!query.data?.total} onClick={() => void ask()}>
@@ -84,7 +89,9 @@ export default function NotificationsPage() {
               </div>
               {page.total > page.items.length && (
                 <div className="text-center">
-                  <Button onClick={() => setLimit(limit + PAGE)}>{t("notifications.more")}</Button>
+                  <Button busy={query.isPlaceholderData} onClick={() => setLimit(limit + PAGE)}>
+                    {t("notifications.more")}
+                  </Button>
                 </div>
               )}
             </>

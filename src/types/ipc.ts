@@ -46,7 +46,7 @@ export interface Location {
   nextRunAt: string | null; overlaps: string[]; settings: LocationSettings;
 }
 export interface StandardLocation { kind: LocationKind; path: string; exists: boolean; added: boolean }
-export interface AuthorizedDestination { id: string; path: string; label: string; kind: "documents" | "pictures" | "movies" | "music" | "custom"; exists: boolean }
+export interface AuthorizedDestination { id: string; path: string; label: string; kind: "documents" | "pictures" | "movies" | "music" | "custom"; exists: boolean; unconfirmed: boolean /* veio de um backup */ }
 export interface ProtectionProfile { id: string; name: string; builtin: boolean; entries: Exclusion[]; protectedCategories: string[]; aiExcluded: boolean }
 
 export interface Category { id: string; parentId: string | null; namePt: string; nameEn: string; customName: string | null; icon: string; color: string; builtin: boolean; fileCount: number; totalSize: number }
@@ -134,7 +134,7 @@ export interface Report {
   categories: { categoryId: string; count: number }[]; duplicateGroups: number; aiRequests: number; durationMs: number; sessions: Session[];
 }
 
-export interface BackupInfo { id: string; path: string; createdAt: string; size: number; valid: boolean; schemaVersion: number; automatic: boolean }
+export interface BackupInfo { id: string; path: string; createdAt: string; size: number; valid: boolean; schemaVersion: number; automatic: boolean; otherMac: boolean }
 export interface ImportPreview { token: string; formatVersion: number; rules: number; categories: number; profiles: number; locations: number; hasSettings: boolean; newLocations: string[]; keptLocations: string[]; newDestinations: string[]; warnings: string[] }
 
 export interface Diagnostics {

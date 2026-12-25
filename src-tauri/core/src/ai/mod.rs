@@ -256,12 +256,15 @@ impl AiService {
     }
 
     /// Classifica candidatos em lotes. Devolve o que conseguiu e o primeiro erro que obrigou a parar.
+    /// `max` limita os ficheiros enviados; os que já têm resposta guardada não contam.
+    #[allow(clippy::too_many_arguments)]
     pub fn classify(
         &self,
         e: &Engine,
         location: &str,
         fingerprint: &str,
         files: Vec<Candidate>,
+        max: Option<usize>,
         cancelled: &dyn Fn() -> Result<()>,
         progress: &dyn Fn(usize),
     ) -> Result<(HashMap<PathBuf, Verdict>, u32, Option<AppError>)> {
@@ -283,6 +286,9 @@ impl AiService {
             } else {
                 pending.push((k, vec![f]));
             }
+        }
+        if let Some(m) = max {
+            pending.truncate(m);
         }
         let mut done = out.len();
         progress(done);
