@@ -18,6 +18,7 @@ Todos os testes Rust usam pastas temporárias, porta-chaves em memória e Gemini
 - Gemini real: nenhum pedido foi feito; confirmar o modelo `gemini-flash-lite-latest`.
 
 ## Incompleto
+- Testes da interface: 39 de 40 passam. `tests/app.test.tsx` procura a tradução `app.pageFailed`, que não existe. O teste de onboarding falhou uma vez durante a build e passou depois.
 - Abrir e testar a `FlowDesk.app`; tentar a versão universal (Intel).
 - Revisão de segurança independente.
 - README, ARCHITECTURE, SECURITY, PRIVACY, CHANGELOG, ROADMAP e IMPLEMENTATION_PLAN.
