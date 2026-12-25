@@ -39,36 +39,72 @@ pub struct TestPlatform {
     pub force_copy: Mutex<bool>,
 }
 impl Platform for TestPlatform {
-    fn metadata(&self, p: &Path) -> Result<FsMeta> { self.real.metadata(p) }
+    fn metadata(&self, p: &Path) -> Result<FsMeta> {
+        self.real.metadata(p)
+    }
     fn move_file(&self, r: &MoveRequest, h: &dyn Hooks) -> Result<MoveOutcome> {
         self.real.move_file(&MoveRequest { force_copy: *self.force_copy.lock(), ..r.clone() }, h)
     }
-    fn remove_verified(&self, r: &Path, p: &Path, i: Identity) -> Result<()> { self.real.remove_verified(r, p, i) }
-    fn in_use(&self, p: &Path) -> Option<bool> { if self.busy.lock().contains(p) { Some(true) } else { self.real.in_use(p) } }
-    fn is_alias(&self, p: &Path) -> bool { self.real.is_alias(p) }
+    fn remove_verified(&self, r: &Path, p: &Path, i: Identity) -> Result<()> {
+        self.real.remove_verified(r, p, i)
+    }
+    fn in_use(&self, p: &Path) -> Option<bool> {
+        if self.busy.lock().contains(p) { Some(true) } else { self.real.in_use(p) }
+    }
+    fn is_alias(&self, p: &Path) -> bool {
+        self.real.is_alias(p)
+    }
     fn special_dir(&self, k: &str) -> Option<PathBuf> {
         let mut c = k.chars();
         Some(self.home.join(format!("{}{}", c.next()?.to_uppercase(), c.as_str())))
     }
-    fn home(&self) -> Option<PathBuf> { Some(self.home.clone()) }
-    fn critical_dirs(&self) -> Vec<PathBuf> { vec!["/System".into(), "/Library".into(), "/Applications".into(), "/usr".into(), self.home.join("Library")] }
-    fn volume(&self, p: &Path) -> Result<VolumeInfo> { self.real.volume(p) }
-    fn open(&self, _: &Path) -> Result<()> { Ok(()) }
-    fn reveal(&self, _: &Path) -> Result<()> { Ok(()) }
-    fn quick_look(&self, _: &Path) -> Result<()> { Ok(()) }
-    fn thumbnail(&self, _: &Path, _: &Path) -> Option<Vec<u8>> { None }
-    fn open_privacy_settings(&self) -> Result<()> { Ok(()) }
-    fn on_battery(&self) -> Option<bool> { None }
-    fn os_version(&self) -> String { "teste".into() }
-    fn locale(&self) -> String { "pt_PT".into() }
-    fn secrets(&self) -> Arc<dyn SecretStore> { self.secrets.clone() }
+    fn home(&self) -> Option<PathBuf> {
+        Some(self.home.clone())
+    }
+    fn critical_dirs(&self) -> Vec<PathBuf> {
+        vec!["/System".into(), "/Library".into(), "/Applications".into(), "/usr".into(), self.home.join("Library")]
+    }
+    fn volume(&self, p: &Path) -> Result<VolumeInfo> {
+        self.real.volume(p)
+    }
+    fn open(&self, _: &Path) -> Result<()> {
+        Ok(())
+    }
+    fn reveal(&self, _: &Path) -> Result<()> {
+        Ok(())
+    }
+    fn quick_look(&self, _: &Path) -> Result<()> {
+        Ok(())
+    }
+    fn thumbnail(&self, _: &Path, _: &Path) -> Option<Vec<u8>> {
+        None
+    }
+    fn open_privacy_settings(&self) -> Result<()> {
+        Ok(())
+    }
+    fn on_battery(&self) -> Option<bool> {
+        None
+    }
+    fn os_version(&self) -> String {
+        "teste".into()
+    }
+    fn locale(&self) -> String {
+        "pt_PT".into()
+    }
+    fn secrets(&self) -> Arc<dyn SecretStore> {
+        self.secrets.clone()
+    }
 }
 
 #[derive(Default)]
 pub struct Recorder(pub Mutex<Vec<(String, Value)>>);
 impl Sink for Recorder {
-    fn emit(&self, e: &str, v: Value) { self.0.lock().push((e.into(), v)); }
-    fn native(&self, t: &str, b: &str) { self.0.lock().push(("native".into(), json!([t, b]))); }
+    fn emit(&self, e: &str, v: Value) {
+        self.0.lock().push((e.into(), v));
+    }
+    fn native(&self, t: &str, b: &str) {
+        self.0.lock().push(("native".into(), json!([t, b])));
+    }
 }
 
 pub type Reply = Box<dyn Fn(&Value) -> Result<(u16, String)> + Send + Sync>;
@@ -90,16 +126,27 @@ impl Transport for Mock {
         self.sent.lock().push(b.clone());
         (self.reply.lock())(b)
     }
-    fn get(&self, _: &str, _: &str, _: Duration) -> Result<(u16, String)> { Err(AppError::code("ai_offline")) }
+    fn get(&self, _: &str, _: &str, _: Duration) -> Result<(u16, String)> {
+        Err(AppError::code("ai_offline"))
+    }
 }
 pub fn ids(b: &Value) -> Vec<String> {
-    b["contents"][0]["parts"].as_array().into_iter().flatten().filter_map(|p| serde_json::from_str::<Value>(p["text"].as_str()?).ok()?["file_id"].as_str().map(String::from)).collect()
+    b["contents"][0]["parts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| serde_json::from_str::<Value>(p["text"].as_str()?).ok()?["file_id"].as_str().map(String::from))
+        .collect()
 }
 pub fn answer(b: &Value, category: &str, confidence: f64) -> Result<(u16, String)> {
     reply_text(&json!(ids(b).iter().map(|i| json!({ "file_id": i, "category": category, "confidence": confidence, "reason": "ok" })).collect::<Vec<_>>()).to_string())
 }
 pub fn reply_text(t: &str) -> Result<(u16, String)> {
-    Ok((200, json!({ "candidates": [{ "content": { "parts": [{ "text": t }] }, "finishReason": "STOP" }], "usageMetadata": { "promptTokenCount": 10, "candidatesTokenCount": 5 } }).to_string()))
+    Ok((
+        200,
+        json!({ "candidates": [{ "content": { "parts": [{ "text": t }] }, "finishReason": "STOP" }], "usageMetadata": { "promptTokenCount": 10, "candidatesTokenCount": 5 } })
+            .to_string(),
+    ))
 }
 
 pub struct Env {
@@ -120,13 +167,15 @@ impl Env {
         for d in ["home/Documents", "home/Pictures", "home/Movies", "home/Music", "home/Library", "in", "out", "data", "logs"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
-        let platform = Arc::new(TestPlatform { real: platform::current(), home: root.join("home"), secrets: Arc::default(), busy: Mutex::default(), force_copy: Mutex::new(false) });
+        let platform =
+            Arc::new(TestPlatform { real: platform::current(), home: root.join("home"), secrets: Arc::default(), busy: Mutex::default(), force_copy: Mutex::new(false) });
         let sink = Arc::new(Recorder::default());
         let engine = Self::start(&root, &platform, &sink, &mock);
         Self { engine, root, platform, sink, mock, _tmp: Arc::new(tmp) }
     }
     fn start(root: &Path, p: &Arc<TestPlatform>, s: &Arc<Recorder>, m: &Arc<Mock>) -> Arc<Engine> {
-        Engine::new(EngineConfig { data_dir: root.join("data"), log_dir: root.join("logs"), dev_mode: true, platform: p.clone(), sink: s.clone(), transport: Some(m.clone()) }).unwrap()
+        Engine::new(EngineConfig { data_dir: root.join("data"), log_dir: root.join("logs"), dev_mode: true, platform: p.clone(), sink: s.clone(), transport: Some(m.clone()) })
+            .unwrap()
     }
     /// Simula fechar e voltar a abrir a aplicação.
     pub fn restart(self) -> Self {
@@ -160,7 +209,11 @@ impl Env {
         while let Some(d) = s.pop() {
             for e in std::fs::read_dir(d).unwrap().flatten() {
                 let p = e.path();
-                if e.file_type().unwrap().is_dir() { s.push(p) } else { m.insert(p.strip_prefix(&self.root).unwrap().to_string_lossy().into(), std::fs::read(&p).map(|d| String::from_utf8_lossy(&d).into()).unwrap_or_default()); }
+                if e.file_type().unwrap().is_dir() {
+                    s.push(p)
+                } else {
+                    m.insert(p.strip_prefix(&self.root).unwrap().to_string_lossy().into(), std::fs::read(&p).map(|d| String::from_utf8_lossy(&d).into()).unwrap_or_default());
+                }
             }
         }
         m

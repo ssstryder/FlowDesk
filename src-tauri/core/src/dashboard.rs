@@ -67,9 +67,27 @@ impl Engine {
         let next_run = locs.iter().filter_map(|l| Some(NextRun { location_id: l.id.clone(), at: l.next_run_at.clone()? })).min_by(|a, b| a.at.cmp(&b.at));
         Ok(Dashboard {
             has_data: s.indexed_files > 0 || last_session.is_some(),
-            analyzed_files: s.indexed_files, organized_files, monitored_locations: locs.iter().filter(monitored).count(), total_locations: locs.len(), reclaimable: dup.reclaimable, duplicate_groups: dup.groups,
-            old_files, old_files_size, large_files, large_files_size, indexed_size: s.indexed_size, last_session, next_run, recent_operations, recovery_pending, by_category: s.by_category, by_extension: s.by_extension,
-            activity, volumes: s.volumes, ai: self.ai.status(self)?, monitoring_paused: self.monitoring_paused(),
+            analyzed_files: s.indexed_files,
+            organized_files,
+            monitored_locations: locs.iter().filter(monitored).count(),
+            total_locations: locs.len(),
+            reclaimable: dup.reclaimable,
+            duplicate_groups: dup.groups,
+            old_files,
+            old_files_size,
+            large_files,
+            large_files_size,
+            indexed_size: s.indexed_size,
+            last_session,
+            next_run,
+            recent_operations,
+            recovery_pending,
+            by_category: s.by_category,
+            by_extension: s.by_extension,
+            activity,
+            volumes: s.volumes,
+            ai: self.ai.status(self)?,
+            monitoring_paused: self.monitoring_paused(),
         })
     }
 }

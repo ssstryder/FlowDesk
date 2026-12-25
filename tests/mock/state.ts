@@ -57,7 +57,7 @@ export const settings = (): T.Settings => ({
   },
   ai: {
     enabled: false,
-    model: "gemini-flash-lite-latest",
+    model: "gemini-3.5-flash-lite",
     privacyLevel: 1,
     fullContentAcknowledged: false,
     dailyLimit: 200,

@@ -493,7 +493,7 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
     set_ai_key: () => ((state.hasKey = true), changed("ai")),
     delete_ai_key: () => ((state.hasKey = false), changed("ai")),
     test_ai: (): T.AiModel[] => [
-      { id: "gemini-flash-lite-latest", displayName: "Gemini Flash-Lite Latest" },
+      { id: "gemini-3.5-flash-lite", displayName: "Gemini Flash-Lite Latest" },
       { id: "gemini-flash-latest", displayName: "Gemini Flash Latest" },
     ],
     clear_ai_cache: () => 72,
@@ -550,6 +550,9 @@ export function installBackend(state: MockState = emptyState()): MockBackend {
       profiles: 0,
       locations: 0,
       hasSettings: true,
+      newLocations: ["~/Projetos/Arquivo"],
+      keptLocations: ["~/Downloads"],
+      newDestinations: ["/Volumes/Arquivo"],
       warnings: [],
     }),
     clear_data: ({ target }) => clear[target]?.(),

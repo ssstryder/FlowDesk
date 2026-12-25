@@ -167,7 +167,10 @@ impl Platform for MacOs {
     }
     fn critical_dirs(&self) -> Vec<PathBuf> {
         let mut v: Vec<PathBuf> =
-            ["/System", "/Library", "/Applications", "/usr", "/bin", "/sbin", "/etc", "/private/etc", "/private/var/db", "/private/var/root", "/opt", "/cores", "/dev", "/Network"].iter().map(PathBuf::from).collect();
+            ["/System", "/Library", "/Applications", "/usr", "/bin", "/sbin", "/etc", "/private/etc", "/private/var/db", "/private/var/root", "/opt", "/cores", "/dev", "/Network"]
+                .iter()
+                .map(PathBuf::from)
+                .collect();
         if let Some(h) = self.home() {
             v.extend([h.join("Library"), h.join("Applications"), h.join(".Trash")]);
         }

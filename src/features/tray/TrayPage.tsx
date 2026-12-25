@@ -1,7 +1,7 @@
 import { ExternalLink, Eye, Play, Power, Radar, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import logo from "@/assets/logo.svg";
+import logo from "@/assets/logo.png";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Fields";
 import { NotificationRow } from "@/components/widgets/NotificationRow";

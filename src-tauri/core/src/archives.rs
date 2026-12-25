@@ -35,8 +35,26 @@ fn format(name: &str) -> Option<Format> {
         _ => None,
     }
 }
+/// Dados descomprimidos lidos ao listar um tar: chega para arquivos normais e trava bombas.
+const MAX_LISTING: u64 = 4 << 30;
+/// Cabeçalhos de nomes longos e PAX; os legítimos têm poucos KB.
+const MAX_HEADER: u64 = 64 << 10;
+/// Espaço que fica sempre livre no disco.
+const RESERVE: u64 = 512 << 20;
+const LIMIT: &str = "flowdesk-read-limit";
+
 fn corrupt(e: impl std::fmt::Display) -> AppError {
-    AppError::new("archive_corrupt", e)
+    let s = e.to_string();
+    if s.contains(LIMIT) { AppError::code("archive_too_large") } else { AppError::new("archive_corrupt", s) }
+}
+/// Leitor que falha ao passar o limite, em vez de fingir que o ficheiro acabou.
+struct Capped<R>(R, u64);
+impl<R: Read> Read for Capped<R> {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read(b)?;
+        self.1 = self.1.checked_sub(n as u64).ok_or_else(|| std::io::Error::other(LIMIT))?;
+        Ok(n)
+    }
 }
 
 /// Caminho relativo seguro para uma entrada, ou erro se tentar sair da pasta.
@@ -63,32 +81,70 @@ enum Kind {
 type Visit<'a> = &'a mut dyn FnMut(&str, Kind, u64, &mut dyn Read) -> Result<()>;
 fn tar(r: &mut dyn Read, f: Visit) -> Result<()> {
     let mut a = ::tar::Archive::new(r);
-    for x in a.entries().map_err(corrupt)? {
+    // Modo `raw`: a biblioteca leria os cabeçalhos estendidos inteiros para a memória, por maiores que fossem.
+    let mut long: Option<String> = None;
+    for x in a.entries().map_err(corrupt)?.raw(true) {
         let mut x = x.map_err(corrupt)?;
         let t = x.header().entry_type();
-        let kind = if t.is_dir() { Kind::Dir } else if t.is_file() || t.is_contiguous() || t.is_gnu_sparse() { Kind::File } else if t.is_pax_global_extensions() { continue } else { Kind::Link };
-        let name = String::from_utf8_lossy(&x.path_bytes()).into_owned();
+        if t.is_gnu_longname() || t.is_pax_local_extensions() {
+            if x.size() > MAX_HEADER {
+                return err("archive_unsafe", "cabeçalho demasiado grande");
+            }
+            let mut b = Vec::new();
+            x.read_to_end(&mut b).map_err(corrupt)?;
+            if t.is_gnu_longname() {
+                long = Some(String::from_utf8_lossy(&b).trim_end_matches('\0').to_string());
+                continue;
+            }
+            for p in ::tar::PaxExtensions::new(&b) {
+                let p = p.map_err(corrupt)?;
+                match p.key_bytes() {
+                    b"path" => long = Some(String::from_utf8_lossy(p.value_bytes()).into_owned()),
+                    // Um tamanho fora do cabeçalho normal só existe em ficheiros acima de 8 GB ou esparsos.
+                    b"size" => return Err(AppError::code("archive_unsupported")),
+                    _ => {}
+                }
+            }
+            continue;
+        }
+        if t.is_gnu_longlink() || t.is_pax_global_extensions() {
+            continue;
+        }
+        let kind = if t.is_dir() {
+            Kind::Dir
+        } else if t.is_file() || t.is_contiguous() {
+            Kind::File
+        } else {
+            Kind::Link
+        };
+        let name = long.take().unwrap_or_else(|| String::from_utf8_lossy(&x.path_bytes()).into_owned());
         let size = x.size();
         f(&name, kind, size, &mut x)?;
     }
     Ok(())
 }
 /// Percorre as entradas. `f` recebe nome, tipo, tamanho declarado e o leitor.
-fn each(path: &Path, fmt: Format, f: Visit) -> Result<()> {
+fn each(path: &Path, fmt: Format, cap: u64, f: Visit) -> Result<()> {
     let open = || -> Result<BufReader<File>> { Ok(BufReader::new(File::open(path)?)) };
     match fmt {
         Format::Zip => {
             let mut z = zip::ZipArchive::new(open()?).map_err(corrupt)?;
             for i in 0..z.len() {
                 let mut x = z.by_index(i).map_err(|e| if e.to_string().to_lowercase().contains("password") { AppError::code("archive_encrypted") } else { corrupt(e) })?;
-                let kind = if x.is_dir() { Kind::Dir } else if x.unix_mode().is_some_and(|m| m & 0o170_000 == 0o120_000) { Kind::Link } else { Kind::File };
+                let kind = if x.is_dir() {
+                    Kind::Dir
+                } else if x.unix_mode().is_some_and(|m| m & 0o170_000 == 0o120_000) {
+                    Kind::Link
+                } else {
+                    Kind::File
+                };
                 let (name, size) = (x.name().map_err(corrupt)?.to_string(), x.size());
                 f(&name, kind, size, &mut x)?;
             }
             Ok(())
         }
         Format::Tar => tar(&mut open()?, f),
-        Format::TarGz => tar(&mut flate2::read::MultiGzDecoder::new(open()?), f),
+        Format::TarGz => tar(&mut Capped(flate2::read::MultiGzDecoder::new(open()?), cap), f),
         Format::Gz => {
             let name = names::split_ext(&path.file_name().unwrap_or_default().to_string_lossy()).0.to_string();
             f(&name, Kind::File, 0, &mut flate2::read::MultiGzDecoder::new(open()?))
@@ -98,7 +154,13 @@ fn each(path: &Path, fmt: Format, f: Visit) -> Result<()> {
             let mut fail = None;
             let r = a.for_each_entries(|x, r| {
                 let link = x.has_windows_attributes && (x.windows_attributes >> 16) & 0o170_000 == 0o120_000;
-                let kind = if x.is_directory { Kind::Dir } else if link { Kind::Link } else { Kind::File };
+                let kind = if x.is_directory {
+                    Kind::Dir
+                } else if link {
+                    Kind::Link
+                } else {
+                    Kind::File
+                };
                 match f(&x.name, kind, x.size, r) {
                     Ok(()) => Ok(true),
                     Err(e) => {
@@ -121,7 +183,16 @@ fn seven(e: sevenz_rust2::Error) -> AppError {
 
 pub fn info(path: &Path) -> Result<ArchiveInfo> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
-    let mut out = ArchiveInfo { path: path.to_string_lossy().into(), format: names::extension(&name), supported: false, encrypted: false, entry_count: 0, uncompressed_size: 0, entries: vec![], truncated: false };
+    let mut out = ArchiveInfo {
+        path: path.to_string_lossy().into(),
+        format: names::extension(&name),
+        supported: false,
+        encrypted: false,
+        entry_count: 0,
+        uncompressed_size: 0,
+        entries: vec![],
+        truncated: false,
+    };
     let Some(fmt) = format(&name) else { return Ok(out) };
     out.supported = true;
     let add = |out: &mut ArchiveInfo, name: String, size: u64, is_dir: bool| {
@@ -141,8 +212,9 @@ pub fn info(path: &Path) -> Result<ArchiveInfo> {
                 add(&mut out, n, s, d);
             }
         }
-        Format::SevenZ => match sevenz_rust2::Archive::open(path) {
-            Ok(a) => {
+        Format::SevenZ => match sevenz_rust2::ArchiveReader::new_with_memory_limit(BufReader::new(File::open(path)?), sevenz_rust2::Password::empty(), MEMORY_KIB) {
+            Ok(r) => {
+                let a = r.archive();
                 for (i, x) in a.files.iter().enumerate().take(MAX_ENTRIES) {
                     out.encrypted |= a.is_file_encrypted(i);
                     add(&mut out, x.name.clone(), x.size, x.is_directory);
@@ -157,7 +229,7 @@ pub fn info(path: &Path) -> Result<ArchiveInfo> {
             }
         },
         _ => {
-            let r = each(path, fmt, &mut |n, k, s, r| {
+            let r = each(path, fmt, MAX_LISTING, &mut |n, k, s, r| {
                 // Num .gz simples o tamanho só se conhece lendo; fica limitado.
                 let s = if fmt == Format::Gz { std::io::copy(&mut r.take(1 << 30), &mut std::io::sink()).map_err(corrupt)? } else { s };
                 add(&mut out, n.into(), s, matches!(k, Kind::Dir));
@@ -173,7 +245,8 @@ pub fn info(path: &Path) -> Result<ArchiveInfo> {
 }
 
 /// Extrai para uma pasta nova e exclusiva ao lado do arquivo. O original nunca é alterado.
-pub fn extract(path: &Path) -> Result<PathBuf> {
+/// `free` é o espaço livre no volume.
+pub fn extract(path: &Path, free: u64) -> Result<PathBuf> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
     let fmt = format(&name).ok_or_else(|| AppError::code("archive_unsupported"))?;
     let i = info(path)?;
@@ -185,16 +258,26 @@ pub fn extract(path: &Path) -> Result<PathBuf> {
     if i.entry_count >= MAX_ENTRIES || i.uncompressed_size > budget {
         return Err(AppError::code("archive_too_large"));
     }
+    let room = free.saturating_sub(RESERVE);
+    if i.uncompressed_size > room {
+        return Err(AppError::code("no_space"));
+    }
+    let quarantine = quarantine(path);
     let parent = path.parent().ok_or_else(|| AppError::code("path_invalid"))?;
     let stem = names::split_ext(&name).0.to_string();
-    let dest = (1..1000).map(|n| parent.join(if n == 1 { stem.clone() } else { format!("{stem} ({n})") })).find_map(|p| match std::fs::create_dir(&p) {
-        Ok(()) => Some(Ok(p)),
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
-        Err(e) => Some(Err(AppError::from(e))),
-    }).ok_or_else(|| AppError::code("destination_exists"))??;
+    let dest = (1..1000)
+        .map(|n| parent.join(if n == 1 { stem.clone() } else { format!("{stem} ({n})") }))
+        .find_map(|p| match std::fs::create_dir(&p) {
+            Ok(()) => Some(Ok(p)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+            Err(e) => Some(Err(AppError::from(e))),
+        })
+        .ok_or_else(|| AppError::code("destination_exists"))??;
+    // Só o que esta lista tem pode ser removido se a extração falhar.
+    let mut created: Vec<PathBuf> = vec![dest.clone()];
     let mut written = 0u64;
     let mut count = 0;
-    let r = each(path, fmt, &mut |n, kind, _, r| {
+    let r = each(path, fmt, budget.saturating_add(256 << 20), &mut |n, kind, _, r| {
         count += 1;
         if count > MAX_ENTRIES {
             return Err(AppError::code("archive_too_large"));
@@ -202,13 +285,17 @@ pub fn extract(path: &Path) -> Result<PathBuf> {
         let target = dest.join(safe(n)?);
         match kind {
             Kind::Link => return err("archive_unsafe", "contém ligações simbólicas ou especiais"),
-            Kind::Dir => std::fs::create_dir_all(&target)?,
+            Kind::Dir => make_dirs(&dest, &target, &mut created)?,
             Kind::File => {
                 if let Some(p) = target.parent() {
-                    std::fs::create_dir_all(p)?;
+                    make_dirs(&dest, p, &mut created)?;
                 }
                 // create_new impede substituir e seguir ligações já existentes.
                 let mut f = OpenOptions::new().write(true).create_new(true).open(&target)?;
+                created.push(target.clone());
+                if let Some(q) = &quarantine {
+                    set_quarantine(&f, q)?;
+                }
                 let mut buf = vec![0; 1 << 17];
                 loop {
                     let k = r.read(&mut buf).map_err(corrupt)?;
@@ -220,6 +307,9 @@ pub fn extract(path: &Path) -> Result<PathBuf> {
                     if written > budget {
                         return Err(AppError::code("archive_too_large"));
                     }
+                    if written > room {
+                        return Err(AppError::code("no_space"));
+                    }
                     f.write_all(&buf[..k])?;
                 }
             }
@@ -227,11 +317,45 @@ pub fn extract(path: &Path) -> Result<PathBuf> {
         Ok(())
     });
     if let Err(e) = r {
-        // A pasta foi criada em exclusivo por esta extração e só contém o que ela escreveu.
-        let _ = std::fs::remove_dir_all(&dest);
+        for p in created.iter().rev() {
+            // `remove_dir` falha se alguém lá tiver guardado outra coisa, e essa fica intacta.
+            let _ = if p.symlink_metadata().is_ok_and(|m| m.is_dir()) { std::fs::remove_dir(p) } else { std::fs::remove_file(p) };
+        }
         return Err(e);
     }
     Ok(dest)
+}
+
+fn make_dirs(root: &Path, dir: &Path, created: &mut Vec<PathBuf>) -> Result<()> {
+    let mut missing: Vec<&Path> = dir.ancestors().take_while(|d| *d != root && !d.is_dir()).collect();
+    missing.reverse();
+    for d in missing {
+        std::fs::create_dir(d)?;
+        created.push(d.into());
+    }
+    Ok(())
+}
+/// Marca de transferência do macOS: o Gatekeeper só avisa se os ficheiros extraídos a herdarem.
+#[cfg(target_os = "macos")]
+const QUARANTINE: &str = "com.apple.quarantine";
+#[cfg(target_os = "macos")]
+fn quarantine(p: &Path) -> Option<Vec<u8>> {
+    let mut b = vec![0; 4096];
+    let n = rustix::fs::getxattr(p, QUARANTINE, &mut b[..]).ok()?;
+    b.truncate(n);
+    Some(b)
+}
+#[cfg(target_os = "macos")]
+fn set_quarantine(f: &File, v: &[u8]) -> Result<()> {
+    Ok(rustix::fs::fsetxattr(f, QUARANTINE, v, rustix::fs::XattrFlags::empty())?)
+}
+#[cfg(not(target_os = "macos"))]
+fn quarantine(_: &Path) -> Option<Vec<u8>> {
+    None
+}
+#[cfg(not(target_os = "macos"))]
+fn set_quarantine(_: &File, _: &[u8]) -> Result<()> {
+    Ok(())
 }
 
 impl Engine {
@@ -241,7 +365,7 @@ impl Engine {
     pub fn extract_archive(&self, path: &str) -> Result<String> {
         let p = self.authorize(path)?;
         let _lock = self.tasks.lock_trees(vec![p.parent().unwrap_or(&p).into()], None)?;
-        let d = extract(&p)?;
+        let d = extract(&p, self.platform.volume(p.parent().unwrap_or(&p))?.available)?;
         self.changed("files");
         Ok(d.to_string_lossy().into())
     }

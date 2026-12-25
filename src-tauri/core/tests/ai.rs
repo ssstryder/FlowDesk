@@ -65,7 +65,12 @@ fn privacy_levels_and_exclusions() {
     let two = run(2, &|_, _| {});
     assert!(two.contains("abracadabra") && !two.contains("ana@exemplo.pt"));
     assert!(run(3, &|_, _| {}).contains("ana@exemplo.pt"));
-    assert_eq!(run(2, &|e, l| { e.configure(l, |s| s.ai_allowed = false); }), "");
+    assert_eq!(
+        run(2, &|e, l| {
+            e.configure(l, |s| s.ai_allowed = false);
+        }),
+        ""
+    );
     assert_eq!(run(2, &|e, _| e.settings(|s| s.ai.excluded_extensions = vec![".TXT".into()])), "");
     assert_eq!(run(2, &|e, _| e.settings(|s| s.ai.excluded_categories = vec!["documents".into()])), "");
 }

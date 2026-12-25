@@ -1,6 +1,6 @@
 import { FolderTree, ShieldCheck, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import logo from "@/assets/logo.svg";
+import logo from "@/assets/logo.png";
 import { Notice } from "@/components/feedback/Notice";
 import { AppearanceBasics } from "@/components/widgets/AppearanceBasics";
 import { LocationStatusBadge } from "@/components/widgets/LocationStatus";

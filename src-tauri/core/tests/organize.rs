@@ -58,7 +58,19 @@ fn protected_content_is_never_touched() {
     let before = e.tree();
     let p = e.simulate(&l.id);
     let reason = |n: &str| item(&p, n).reason.code.clone();
-    for (n, r) in [("projeto", "project"), ("repo", "git"), ("App.app", "package"), (".oculto.pdf", "hidden"), ("filme.mp4.crdownload", "incomplete_download"), ("filme.mp4", "incomplete_download"), ("base.sqlite", "database"), ("ligacao.pdf", "symlink"), ("pasta-ligada", "symlink"), ("recente.pdf", "unstable"), ("aberto.pdf", "in_use")] {
+    for (n, r) in [
+        ("projeto", "project"),
+        ("repo", "git"),
+        ("App.app", "package"),
+        (".oculto.pdf", "hidden"),
+        ("filme.mp4.crdownload", "incomplete_download"),
+        ("filme.mp4", "incomplete_download"),
+        ("base.sqlite", "database"),
+        ("ligacao.pdf", "symlink"),
+        ("pasta-ligada", "symlink"),
+        ("recente.pdf", "unstable"),
+        ("aberto.pdf", "in_use"),
+    ] {
         assert_eq!(reason(n), r, "{n}");
     }
     e.organize(&l.id);
@@ -180,7 +192,9 @@ fn destination_modes() {
     assert_eq!(e.engine.undo_last().unwrap().reverted, 1);
     assert_eq!(e.read("in/fatura.pdf"), "p");
     // Personalizado por categoria-mãe.
-    e.configure(&l.id, |s| (s.destination_mode, s.custom_destinations) = ("custom".into(), vec![CustomDestination { category_id: "documents".into(), destination_id: d.id.clone() }]));
+    e.configure(&l.id, |s| {
+        (s.destination_mode, s.custom_destinations) = ("custom".into(), vec![CustomDestination { category_id: "documents".into(), destination_id: d.id.clone() }])
+    });
     e.organize(&l.id);
     assert_eq!(e.read("out/Finanças/Faturas/fatura.pdf"), "p");
 }
@@ -253,14 +267,17 @@ fn override_and_revoked_destination() {
     assert!(e.has("in/Documentos/Finanças/Faturas/coisa.xyz123"), "{:#?}", e.tree());
     // Destino removido depois de planear.
     let d = e.engine.add_destination(&e.p("out"), "custom").unwrap();
-    let r = e.rule("fora", json!([{ "type": "condition", "field": "extension", "op": "equals", "value": "pdf" }]), json!([{ "type": "moveToFolder", "destinationId": d.id, "subfolder": "" }]));
+    let r = e.rule(
+        "fora",
+        json!([{ "type": "condition", "field": "extension", "op": "equals", "value": "pdf" }]),
+        json!([{ "type": "moveToFolder", "destinationId": d.id, "subfolder": "" }]),
+    );
     e.file("in/doc.pdf", "x");
     let p = e.simulate(&l.id);
     e.engine.delete_rule(&r.id).unwrap();
     e.engine.remove_destination(&d.id).unwrap();
-    e.wait(&e.engine.execute_plan(&p.id).unwrap());
+    assert!(e.engine.execute_plan(&p.id).unwrap_err().is("plan_expired"));
     assert!(e.has("in/doc.pdf") && !e.has("out/doc.pdf"));
-    assert_eq!(e.ops()[0].error.as_ref().unwrap().code, "destination_unavailable");
 }
 
 fn interrupted(before: bool, copy: bool) -> (Env, String) {

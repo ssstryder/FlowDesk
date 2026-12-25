@@ -86,7 +86,13 @@ impl Resolver {
     }
     fn list(&mut self, dir: &Path) -> &mut HashMap<String, String> {
         self.listing.entry(dir.into()).or_insert_with(|| {
-            let mut v: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            let mut v: Vec<String> = std::fs::read_dir(dir)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
             v.sort();
             v.into_iter().map(|n| (names::fold_loose(&n), n)).collect()
         })
@@ -186,5 +192,8 @@ impl Resolver {
 
 /// Nomes (normalizados) das categorias de topo, para não voltar a organizar o que já está arrumado.
 pub fn top_level_names(cats: &[Category]) -> BTreeSet<String> {
-    cats.iter().filter(|c| c.parent_id.is_none()).flat_map(|c| [Some(&c.name_pt), Some(&c.name_en), c.custom_name.as_ref()].into_iter().flatten().map(|n| names::fold_loose(n)).collect::<Vec<_>>()).collect()
+    cats.iter()
+        .filter(|c| c.parent_id.is_none())
+        .flat_map(|c| [Some(&c.name_pt), Some(&c.name_en), c.custom_name.as_ref()].into_iter().flatten().map(|n| names::fold_loose(n)).collect::<Vec<_>>())
+        .collect()
 }

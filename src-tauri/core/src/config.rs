@@ -13,15 +13,27 @@ macro_rules! section {
 
 section!(General { language: String = "auto".into(), close_behavior: String = "background".into(), onboarding_done: bool = false, search_history: bool = false });
 section!(Appearance {
-    theme: String = "system".into(), accent: String = "#8B5CF6".into(), glass: u32 = 62, blur: u32 = 24, transparency: bool = true, animations: bool = true,
-    reduced_motion: bool = false, high_contrast: bool = false, density: String = "comfortable".into(), sidebar: String = "expanded".into(),
+    theme: String = "system".into(),
+    accent: String = "#8B5CF6".into(),
+    glass: u32 = 62,
+    blur: u32 = 24,
+    transparency: bool = true,
+    animations: bool = true,
+    reduced_motion: bool = false,
+    high_contrast: bool = false,
+    density: String = "comfortable".into(),
+    sidebar: String = "expanded".into(),
 });
 section!(Organization {
-    max_depth: usize = 3, min_files_for_subfolder: usize = 1, date_grouping: String = "none".into(), confidence_threshold: f64 = 0.6,
-    unknown_behavior: String = "move".into(), content_analysis: bool = true,
+    max_depth: usize = 3,
+    min_files_for_subfolder: usize = 1,
+    date_grouping: String = "none".into(),
+    confidence_threshold: f64 = 0.6,
+    unknown_behavior: String = "move".into(),
+    content_analysis: bool = true,
 });
 section!(Ai {
-    enabled: bool = false, model: String = "gemini-flash-lite-latest".into(), privacy_level: u8 = 1, full_content_acknowledged: bool = false, daily_limit: u32 = 200, monthly_limit: u32 = 3000,
+    enabled: bool = false, model: String = "gemini-3.5-flash-lite".into(), privacy_level: u8 = 1, full_content_acknowledged: bool = false, daily_limit: u32 = 200, monthly_limit: u32 = 3000,
     per_minute_limit: u32 = 8, timeout_secs: u64 = 30, max_files_per_request: usize = 15, max_excerpt_bytes: usize = 1500, confidence_threshold: f64 = 0.7,
     excluded_extensions: Vec<String> = vec![], excluded_categories: Vec<String> = vec!["documents.contracts".into()],
 });
@@ -30,11 +42,20 @@ section!(Notifications {
     native: bool = true, quiet_enabled: bool = false, quiet_start: String = "22:00".into(), quiet_end: String = "08:00".into(), disabled_kinds: Vec<String> = vec![], max_native_per_hour: usize = 12,
 });
 section!(Data {
-    backup_frequency: String = "daily".into(), backup_retention: usize = 7, report_include_paths: bool = false, log_level: String = "info".into(), log_retention_days: u64 = 14,
+    backup_frequency: String = "daily".into(),
+    backup_retention: usize = 7,
+    report_include_paths: bool = false,
+    log_level: String = "info".into(),
+    log_retention_days: u64 = 14,
 });
 section!(Settings {
-    general: General = General::default(), appearance: Appearance = Appearance::default(), organization: Organization = Organization::default(), ai: Ai = Ai::default(),
-    performance: Performance = Performance::default(), notifications: Notifications = Notifications::default(), data: Data = Data::default(),
+    general: General = General::default(),
+    appearance: Appearance = Appearance::default(),
+    organization: Organization = Organization::default(),
+    ai: Ai = Ai::default(),
+    performance: Performance = Performance::default(),
+    notifications: Notifications = Notifications::default(),
+    data: Data = Data::default(),
 });
 
 fn one_of(v: &str, allowed: &[&str]) -> Result<()> {

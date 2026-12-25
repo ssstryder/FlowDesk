@@ -34,7 +34,20 @@ fn run(c: &TaskCtx) -> Result<()> {
         let db = e.db.lock();
         let mut q = db.prepare("SELECT id,path,location_id,size,dev,ino,mtime_ns,created_at,modified_at,hash FROM file_index f WHERE kind='file' AND size>0 AND COALESCE(protected_reason,'') NOT IN ('cloud_placeholder','incomplete_download','temporary')
             AND size IN (SELECT size FROM file_index WHERE kind='file' GROUP BY size HAVING COUNT(*)>1) ORDER BY size DESC,path")?;
-        q.query_map([], |r| Ok(File { id: r.get(0)?, path: r.get(1)?, location: r.get(2)?, size: r.get(3)?, key: (r.get(4)?, r.get(5)?), mtime: r.get(6)?, created: r.get(7)?, modified: r.get(8)?, hash: r.get(9)? }))?.collect::<rusqlite::Result<_>>()?
+        q.query_map([], |r| {
+            Ok(File {
+                id: r.get(0)?,
+                path: r.get(1)?,
+                location: r.get(2)?,
+                size: r.get(3)?,
+                key: (r.get(4)?, r.get(5)?),
+                mtime: r.get(6)?,
+                created: r.get(7)?,
+                modified: r.get(8)?,
+                hash: r.get(9)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?
     };
     let skipped = files.iter().filter(|f| f.size > max).count() as i64;
     let files: Vec<File> = files.into_iter().filter(|f| f.size <= max).collect();
@@ -117,13 +130,24 @@ impl Engine {
     pub fn duplicate_groups(&self, offset: i64, limit: i64) -> Result<Page<DuplicateGroup>> {
         let c = self.db.lock();
         let mut q = c.prepare("SELECT id,size,hash,reclaimable FROM duplicate_groups ORDER BY reclaimable DESC,id LIMIT ?1 OFFSET ?2")?;
-        let mut items: Vec<DuplicateGroup> = q.query_map([limit.clamp(1, 200), offset.max(0)], |r| Ok(DuplicateGroup { id: r.get(0)?, size: r.get(1)?, hash: r.get(2)?, reclaimable: r.get(3)?, entries: vec![] }))?.collect::<rusqlite::Result<_>>()?;
+        let mut items: Vec<DuplicateGroup> = q
+            .query_map([limit.clamp(1, 200), offset.max(0)], |r| Ok(DuplicateGroup { id: r.get(0)?, size: r.get(1)?, hash: r.get(2)?, reclaimable: r.get(3)?, entries: vec![] }))?
+            .collect::<rusqlite::Result<_>>()?;
         let mut q = c.prepare("SELECT path,location_id,created_at,modified_at,hard_link FROM duplicate_entries WHERE group_id=?1")?;
         for g in &mut items {
-            g.entries = q.query_map([&g.id], |r| {
-                let path: String = r.get(0)?;
-                Ok(DuplicateEntry { name: Path::new(&path).file_name().unwrap_or_default().to_string_lossy().into(), path, location_id: r.get(1)?, created_at: r.get(2)?, modified_at: r.get(3)?, hard_link: r.get(4)? })
-            })?.collect::<rusqlite::Result<_>>()?;
+            g.entries = q
+                .query_map([&g.id], |r| {
+                    let path: String = r.get(0)?;
+                    Ok(DuplicateEntry {
+                        name: Path::new(&path).file_name().unwrap_or_default().to_string_lossy().into(),
+                        path,
+                        location_id: r.get(1)?,
+                        created_at: r.get(2)?,
+                        modified_at: r.get(3)?,
+                        hard_link: r.get(4)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
         }
         Ok(Page { items, total: c.query_row("SELECT COUNT(*) FROM duplicate_groups", [], |r| r.get(0))? })
     }

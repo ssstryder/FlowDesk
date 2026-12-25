@@ -94,17 +94,37 @@ fn discover(c: &TaskCtx, guard: &Guard, base: &Path, depth: usize, skip: &dyn Fn
 
 /// Este ficheiro foi devolvido a este sítio (undo ou à mão) depois de a FlowDesk o ter movido.
 fn was_returned(e: &Engine, path: &Path, m: &FsMeta) -> Result<bool> {
-    Ok(e.db.lock().query_row("SELECT EXISTS(SELECT 1 FROM file_operations WHERE source_path=?1 AND ino=?2 AND dev=?3 AND state IN ('completed','reverted') AND reverts_op_id IS NULL)", params![path.to_string_lossy(), m.ino as i64, m.dev as i64], |r| r.get(0))?)
+    Ok(e.db.lock().query_row(
+        "SELECT EXISTS(SELECT 1 FROM file_operations WHERE source_path=?1 AND ino=?2 AND dev=?3 AND state IN ('completed','reverted') AND reverts_op_id IS NULL)",
+        params![path.to_string_lossy(), m.ino as i64, m.dev as i64],
+        |r| r.get(0),
+    )?)
 }
 
 fn item(id: u64, f: &Path, size: u64, status: &str, reason: Reason) -> PlanItem {
-    PlanItem { id, source_path: f.to_string_lossy().into(), name: f.file_name().unwrap_or_default().to_string_lossy().into(), size, status: status.into(), dest_path: None, category_id: None, confidence: None, source: None, reason, rule_id: None, renamed: false, low_confidence: false, unknown: false }
+    PlanItem {
+        id,
+        source_path: f.to_string_lossy().into(),
+        name: f.file_name().unwrap_or_default().to_string_lossy().into(),
+        size,
+        status: status.into(),
+        dest_path: None,
+        category_id: None,
+        confidence: None,
+        source: None,
+        reason,
+        rule_id: None,
+        renamed: false,
+        low_confidence: false,
+        unknown: false,
+    }
 }
 
 pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     let e = &c.engine;
     let s = e.settings();
     c.stage("validating", None);
+    let fingerprint = e.fingerprint(&loc.id)?;
     let guard = e.guard(loc)?;
     let mut res = Resolver::new(e, loc)?;
     let cats = e.categories()?;
@@ -173,14 +193,27 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
             class.category.clone_from(&m.category);
         }
         let facts = Facts {
-            path: f.path.to_string_lossy().into(), mime: categories::mime(&ext), size: f.meta.size, created: utc(f.meta.created), modified: utc(f.meta.modified), category: Some(class.category.clone()),
-            confidence: Some(class.confidence), metadata: extracted.as_ref().map(|x| x.meta.clone()).unwrap_or_default(), name,
+            path: f.path.to_string_lossy().into(),
+            mime: categories::mime(&ext),
+            size: f.meta.size,
+            created: utc(f.meta.created),
+            modified: utc(f.meta.modified),
+            category: Some(class.category.clone()),
+            confidence: Some(class.confidence),
+            metadata: extracted.as_ref().map(|x| x.meta.clone()).unwrap_or_default(),
+            name,
         };
         let hits: Vec<_> = compiled.iter().filter(|r| r.matches(&facts)).collect();
         // Proteger e ignorar prevalecem sobre qualquer regra de organização.
         if let Some(r) = hits.iter().find(|r| rules::is_protective(&r.rule)) {
             let protect = r.rule.actions.contains(&Action::Protect);
-            let mut it = item(0, &f.path, f.meta.size, if protect { "protected" } else { "skipped" }, Reason::with(if protect { "rule_protect" } else { "rule_ignore" }, "rule", &r.rule.name));
+            let mut it = item(
+                0,
+                &f.path,
+                f.meta.size,
+                if protect { "protected" } else { "skipped" },
+                Reason::with(if protect { "rule_protect" } else { "rule_ignore" }, "rule", &r.rule.name),
+            );
             it.rule_id = Some(r.rule.id.clone());
             items.push(it);
             continue;
@@ -219,12 +252,24 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
 
     // Gemini: só para o que o motor local não resolveu com confiança suficiente.
     let wants_ai = |w: &Work| w.ai_ok && w.class.source != "rule" && w.decision.folder.is_none() && w.class.confidence < s.ai.confidence_threshold;
-    let candidates: Vec<Candidate> = work.iter().filter(|w| wants_ai(w)).map(|w| Candidate { path: w.path.clone(), name: w.facts.name.clone(), size: w.meta.size, modified: w.facts.modified.map(fmt_time), local_category: w.class.category.clone(), extracted: w.extracted.clone() }).collect();
+    let candidates: Vec<Candidate> = work
+        .iter()
+        .filter(|w| wants_ai(w))
+        .map(|w| Candidate {
+            path: w.path.clone(),
+            name: w.facts.name.clone(),
+            size: w.meta.size,
+            modified: w.facts.modified.map(fmt_time),
+            local_category: w.class.category.clone(),
+            extracted: w.extracted.clone(),
+            identity: w.meta.identity(),
+        })
+        .collect();
     let ai_candidates = candidates.len();
     let mut ai_requests = 0;
     if s.ai.enabled && s.ai.privacy_level > 0 && loc.settings.ai_allowed && !candidates.is_empty() {
         c.stage("ai", Some(candidates.len() as u64));
-        let (found, n, problem) = e.ai.classify(e, &loc.id, candidates, &|| c.checkpoint(), &|n| c.progress(n as u64))?;
+        let (found, n, problem) = e.ai.classify(e, &loc.id, &fingerprint, candidates, &|| c.checkpoint(), &|n| c.progress(n as u64))?;
         ai_requests = n;
         for w in &mut work {
             if let Some(v) = found.get(&w.path).filter(|v| v.confidence >= s.organization.confidence_threshold && v.confidence > w.class.confidence) {
@@ -280,18 +325,31 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
             Some((d, sub)) => res.folder(d, sub, w.decision.date.as_deref(), w.facts.modified),
             None => res.category(&w.class.category, w.decision.date.as_deref(), w.facts.modified, expected.get(&w.class.category).copied().unwrap_or(1)),
         };
-        assign(&mut res, &mut it, &mut jobs, target, Base { source_root: &source_root, path: &w.path, meta: w.meta.identity() });
+        assign(e, &guard, &mut res, &mut it, &mut jobs, target, Base { source_root: &source_root, path: &w.path, meta: w.meta.identity() });
         items.push(it);
     }
 
-    let mut plan = Plan { id: new_id(), location_id: loc.id.clone(), created_at: now(), items, folders_to_create: res.folders.iter().map(|p| p.to_string_lossy().into()).collect(), summary: Default::default(), ai_requests, ai_candidates, estimated_ms: None };
+    let mut plan = Plan {
+        id: new_id(),
+        location_id: loc.id.clone(),
+        created_at: now(),
+        items,
+        folders_to_create: res.folders.iter().map(|p| p.to_string_lossy().into()).collect(),
+        summary: Default::default(),
+        ai_requests,
+        ai_candidates,
+        estimated_ms: None,
+    };
     summarize(&mut plan);
     // Estimativa baseada apenas em sessões reais anteriores.
-    let (ms, moved): (i64, i64) = e.db.lock().query_row("SELECT COALESCE(SUM(duration_ms),0),COALESCE(SUM(moved),0) FROM organization_sessions WHERE state='completed' AND kind<>'undo'", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let (ms, moved): (i64, i64) =
+        e.db.lock().query_row("SELECT COALESCE(SUM(duration_ms),0),COALESCE(SUM(moved),0) FROM organization_sessions WHERE state='completed' AND kind<>'undo'", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
     if moved >= 5 {
         plan.estimated_ms = Some(ms as u64 * plan.summary.to_move as u64 / moved as u64);
     }
-    Ok(StoredPlan { plan, jobs, modified })
+    Ok(StoredPlan { plan, jobs, modified, fingerprint })
 }
 
 struct Base<'a> {
@@ -300,7 +358,7 @@ struct Base<'a> {
     meta: crate::platform::Identity,
 }
 /// Preenche o destino do item e cria a movimentação correspondente.
-fn assign(res: &mut Resolver, it: &mut PlanItem, jobs: &mut HashMap<u64, Job>, target: Result<Target>, b: Base) {
+fn assign(e: &Engine, guard: &Guard, res: &mut Resolver, it: &mut PlanItem, jobs: &mut HashMap<u64, Job>, target: Result<Target>, b: Base) {
     match target {
         Err(_) => {
             it.status = "skipped".into();
@@ -310,6 +368,10 @@ fn assign(res: &mut Resolver, it: &mut PlanItem, jobs: &mut HashMap<u64, Job>, t
             it.status = "organized".into();
             it.reason = Reason::new("already_organized");
         }
+        Ok(t) if e.dest_blocked(guard, &t.root, &t.dir).is_some() => {
+            it.status = "skipped".into();
+            it.reason = Reason::new("destination_protected");
+        }
         Ok(t) => {
             res.note_folder(&t.root, &t.dir);
             let (name, renamed) = res.reserve(&t.dir, &it.name);
@@ -317,7 +379,22 @@ fn assign(res: &mut Resolver, it: &mut PlanItem, jobs: &mut HashMap<u64, Job>, t
             it.dest_path = Some(t.dir.join(&name).to_string_lossy().into());
             it.renamed = renamed;
             // O nome base é o original: a numeração definitiva é decidida no momento da movimentação.
-            jobs.insert(it.id, Job { source_root: b.source_root.into(), source: b.path.into(), dest_root: t.root, dest_dir: t.dir, name: it.name.clone(), identity: b.meta, category: it.category_id.clone(), confidence: it.confidence, origin: it.source.clone(), rule_id: it.rule_id.clone(), reverts: None });
+            jobs.insert(
+                it.id,
+                Job {
+                    source_root: b.source_root.into(),
+                    source: b.path.into(),
+                    dest_root: t.root,
+                    dest_dir: t.dir,
+                    name: it.name.clone(),
+                    identity: b.meta,
+                    category: it.category_id.clone(),
+                    confidence: it.confidence,
+                    origin: it.source.clone(),
+                    rule_id: it.rule_id.clone(),
+                    reverts: None,
+                },
+            );
         }
     }
 }
@@ -348,7 +425,7 @@ pub(super) fn reassign(e: &Engine, l: &Location, p: &mut StoredPlan, id: u64, ca
         res.reserve(&j.dest_dir, &j.name);
     }
     let t = res.category(category, None, p.modified[&id], usize::MAX);
-    assign(&mut res, it, &mut p.jobs, t, Base { source_root: &source_root, path: &path, meta });
+    assign(e, &e.guard(l)?, &mut res, it, &mut p.jobs, t, Base { source_root: &source_root, path: &path, meta });
     p.plan.folders_to_create = res.folders.iter().map(|f| f.to_string_lossy().into()).collect();
     summarize(&mut p.plan);
     Ok(())

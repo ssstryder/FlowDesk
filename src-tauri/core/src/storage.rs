@@ -40,9 +40,13 @@ impl Engine {
             let v = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
             Ok(v)
         };
-        let (indexed_size, indexed_allocated, indexed_files) = c.query_row(&format!("SELECT COALESCE(SUM(size),0),COALESCE(SUM(allocated),0),COUNT(*) FROM {UNIQUE}"), [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        let (indexed_size, indexed_allocated, indexed_files) =
+            c.query_row(&format!("SELECT COALESCE(SUM(size),0),COALESCE(SUM(allocated),0),COUNT(*) FROM {UNIQUE}"), [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(StorageOverview {
-            volumes, indexed_size, indexed_allocated, indexed_files,
+            volumes,
+            indexed_size,
+            indexed_allocated,
+            indexed_files,
             by_category: group("category_id", "")?.into_iter().map(|(category_id, size, count)| ByCategory { category_id, size, count }).collect(),
             by_extension: group("extension", "WHERE kind='file'")?.into_iter().map(|(extension, size, count)| ByExtension { extension, size, count }).collect(),
             by_location: group("location_id", "")?.into_iter().map(|(location_id, size, count)| ByLocation { location_id, size, count }).collect(),
@@ -63,7 +67,11 @@ impl Engine {
         for b in bases.iter().filter(|b| !bases.iter().any(|o| o != *b && b.starts_with(o))) {
             let p = b.to_string_lossy().to_string();
             let (lo, hi) = below(&p);
-            let (size, allocated, file_count) = self.db.lock().query_row("SELECT COALESCE(SUM(size),0),COALESCE(SUM(allocated),0),COUNT(*) FROM (SELECT size,allocated FROM file_index WHERE path>=?1 AND path<?2 GROUP BY dev,ino)", [lo, hi], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let (size, allocated, file_count) = self.db.lock().query_row(
+                "SELECT COALESCE(SUM(size),0),COALESCE(SUM(allocated),0),COUNT(*) FROM (SELECT size,allocated FROM file_index WHERE path>=?1 AND path<?2 GROUP BY dev,ino)",
+                [lo, hi],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
             out.push(StorageNode { name: names.get(&p).cloned().unwrap_or_else(|| p.clone()), path: p, size, allocated, file_count, is_dir: true });
         }
         out.sort_by_key(|n| std::cmp::Reverse(n.size));
@@ -78,7 +86,14 @@ impl Engine {
             let (p, size, alloc) = r?;
             let rest = &p[lo.len()..];
             let (first, deeper) = rest.split_once('/').map_or((rest, false), |(f, _)| (f, true));
-            let n = m.entry(first.into()).or_insert_with(|| StorageNode { name: first.into(), path: Path::new(dir).join(first).to_string_lossy().into(), size: 0, allocated: 0, file_count: 0, is_dir: deeper });
+            let n = m.entry(first.into()).or_insert_with(|| StorageNode {
+                name: first.into(),
+                path: Path::new(dir).join(first).to_string_lossy().into(),
+                size: 0,
+                allocated: 0,
+                file_count: 0,
+                is_dir: deeper,
+            });
             n.size += size;
             n.allocated += alloc;
             n.file_count += 1;

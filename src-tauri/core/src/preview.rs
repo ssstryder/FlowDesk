@@ -22,8 +22,17 @@ impl Engine {
         let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
         let ext = names::extension(&name);
         let mut out = Preview {
-            kind: "none".into(), path: p.to_string_lossy().into(), size: m.size, mime: categories::mime(&ext), created_at: m.created.map(|t| fmt_time(t.into())), modified_at: m.modified.map(|t| fmt_time(t.into())), text: None, truncated: false,
-            data_url: None, metadata: BTreeMap::new(), name,
+            kind: "none".into(),
+            path: p.to_string_lossy().into(),
+            size: m.size,
+            mime: categories::mime(&ext),
+            created_at: m.created.map(|t| fmt_time(t.into())),
+            modified_at: m.modified.map(|t| fmt_time(t.into())),
+            text: None,
+            truncated: false,
+            data_url: None,
+            metadata: BTreeMap::new(),
+            name,
         };
         if content::is_text(&ext) {
             if let Some((t, cut)) = content::read_text(&p, 64 * 1024) {
@@ -51,9 +60,8 @@ impl Engine {
     }
     pub fn open_file(&self, path: &str) -> Result<()> {
         let p = self.authorize(path)?;
-        // Abrir um executável seria executá-lo: nesse caso só se revela no Finder.
-        let ext = names::extension(&p.to_string_lossy());
-        if ["app", "command", "sh", "zsh", "bash", "tool", "scpt", "applescript", "workflow", "terminal", "jar", "py", "rb", "pl", "action", "pkg", "mpkg", "exe", "msi", "webloc", "inetloc", "fileloc"].contains(&ext.as_str()) || is_executable(&p) {
+        // Só se abrem tipos de documento conhecidos. O resto pode executar algo, por isso apenas se revela no Finder.
+        if !OPENABLE.contains(&names::extension(&p.to_string_lossy()).as_str()) {
             return self.platform.reveal(&p);
         }
         self.platform.open(&p)
@@ -65,13 +73,9 @@ impl Engine {
         self.platform.quick_look(&self.authorize(path)?)
     }
 }
-#[cfg(unix)]
-fn is_executable(p: &std::path::Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    // Volumes externos marcam tudo como executável: só conta para ficheiros sem extensão.
-    p.extension().is_none() && p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-}
-#[cfg(not(unix))]
-fn is_executable(_: &std::path::Path) -> bool {
-    false
-}
+const OPENABLE: &[&str] = &[
+    "pdf", "doc", "docx", "odt", "rtf", "pages", "txt", "md", "markdown", "log", "xls", "xlsx", "ods", "csv", "tsv", "numbers", "ppt", "pptx", "odp", "key", "pps", "ppsx", "epub",
+    "mobi", "azw3", "fb2", "cbz", "cbr", "jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif", "avif", "ico", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2",
+    "dng", "pef", "psd", "ai", "eps", "indd", "fig", "sketch", "xcf", "stl", "obj", "mp4", "mov", "m4v", "avi", "mkv", "webm", "wmv", "flv", "mpg", "mpeg", "3gp", "mts", "m2ts",
+    "mp3", "wav", "aac", "m4a", "flac", "ogg", "opus", "aiff", "aif", "wma", "mid", "midi", "caf",
+];

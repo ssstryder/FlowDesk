@@ -45,7 +45,11 @@ const EXTENSIONS: &[(&str, &str, &str)] = &[
     ("archives", "application/zip", "zip rar 7z tar gz tgz bz2 xz zst tar.gz tar.bz2 tar.xz tar.zst lz4 cab"),
     ("archives.backups", "application/octet-stream", "bak backup old"),
     ("installers", "application/x-apple-diskimage", "dmg pkg mpkg msi exe deb rpm appimage apk ipa iso xip"),
-    ("projects.code", "text/x-source", "js jsx ts tsx mjs cjs py ipynb rb php java kt kts swift c h cpp hpp cc cs go rs sh bash zsh sql html htm css scss vue svelte json yaml yml toml xml lua luau r m mm dart ex exs pl ps1 bat gradle"),
+    (
+        "projects.code",
+        "text/x-source",
+        "js jsx ts tsx mjs cjs py ipynb rb php java kt kts swift c h cpp hpp cc cs go rs sh bash zsh sql html htm css scss vue svelte json yaml yml toml xml lua luau r m mm dart ex exs pl ps1 bat gradle",
+    ),
     ("fonts", "font/*", "ttf otf woff woff2 ttc eot"),
 ];
 

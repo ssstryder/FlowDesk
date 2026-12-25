@@ -9,8 +9,16 @@ use std::time::{Duration, Instant};
 fn row(r: &Row) -> rusqlite::Result<Notification> {
     let kind: String = r.get(1)?;
     Ok(Notification {
-        id: r.get(0)?, title_key: format!("notifications.kinds.{kind}"), kind, severity: r.get(2)?, params: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default(), location_id: r.get(4)?, route: r.get(5)?,
-        read: r.get(6)?, count: r.get(7)?, created_at: r.get(8)?,
+        id: r.get(0)?,
+        title_key: format!("notifications.kinds.{kind}"),
+        kind,
+        severity: r.get(2)?,
+        params: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default(),
+        location_id: r.get(4)?,
+        route: r.get(5)?,
+        read: r.get(6)?,
+        count: r.get(7)?,
+        created_at: r.get(8)?,
     })
 }
 const COLS: &str = "id,kind,severity,params,location_id,route,read,count,created_at";
@@ -36,7 +44,13 @@ impl Engine {
         let since = fmt_time(chrono::Utc::now() - chrono::Duration::minutes(10));
         let n = {
             let c = self.db.lock();
-            let prev = c.query_row(&format!("SELECT {COLS} FROM notifications WHERE kind=?1 AND location_id IS ?2 AND read=0 AND created_at>?3 ORDER BY created_at DESC LIMIT 1"), params![kind, location, since], row).optional()?;
+            let prev = c
+                .query_row(
+                    &format!("SELECT {COLS} FROM notifications WHERE kind=?1 AND location_id IS ?2 AND read=0 AND created_at>?3 ORDER BY created_at DESC LIMIT 1"),
+                    params![kind, location, since],
+                    row,
+                )
+                .optional()?;
             let id = match &prev {
                 // Agrupa com a anterior, somando os contadores.
                 Some(p) => {
@@ -50,7 +64,10 @@ impl Engine {
                 }
                 None => {
                     let id = new_id();
-                    c.execute("INSERT INTO notifications(id,kind,severity,params,location_id,route,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)", params![id, kind, severity, serde_json::to_string(&map)?, location, route, now()])?;
+                    c.execute(
+                        "INSERT INTO notifications(id,kind,severity,params,location_id,route,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                        params![id, kind, severity, serde_json::to_string(&map)?, location, route, now()],
+                    )?;
                     c.execute("DELETE FROM notifications WHERE id NOT IN (SELECT id FROM notifications ORDER BY created_at DESC LIMIT 1000)", [])?;
                     id
                 }

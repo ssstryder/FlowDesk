@@ -12,7 +12,7 @@ const FORMAT: u32 = 1;
 
 crate::ipc! {
     struct BackupInfo { id: String, path: String, created_at: String, size: u64, valid: bool, schema_version: i64, automatic: bool }
-    struct ImportPreview { token: String, format_version: u32, rules: usize, categories: usize, profiles: usize, locations: usize, has_settings: bool, warnings: Vec<String> }
+    struct ImportPreview { token: String, format_version: u32, rules: usize, categories: usize, profiles: usize, locations: usize, has_settings: bool, new_locations: Vec<String>, kept_locations: Vec<String>, new_destinations: Vec<String>, warnings: Vec<String> }
     struct ExportedLocation { name: String, path: String, icon: String, settings: LocationSettings, #[serde(default)] id: String }
     struct ExportedMapping { extension: String, category_id: String, ignored: bool, protected: bool, local_content: bool, ai_allowed: bool }
 }
@@ -61,7 +61,8 @@ impl Engine {
         Ok(i)
     }
     pub fn backups(&self) -> Result<Vec<BackupInfo>> {
-        let mut v: Vec<BackupInfo> = std::fs::read_dir(self.backup_dir())?.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "db")).filter_map(|f| inspect(&f.path()).ok()).collect();
+        let mut v: Vec<BackupInfo> =
+            std::fs::read_dir(self.backup_dir())?.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "db")).filter_map(|f| inspect(&f.path()).ok()).collect();
         v.sort_by(|a, b| b.id.cmp(&a.id));
         Ok(v)
     }
@@ -72,9 +73,7 @@ impl Engine {
     }
     /// Repõe um backup, guardando antes o estado atual. A monitorização fica suspensa até o utilizador a retomar.
     pub fn restore_backup(&self, id: &str) -> Result<()> {
-        if self.tasks.active() > 0 {
-            return Err(AppError::code("task_busy"));
-        }
+        let _all = self.tasks.exclusive()?;
         let p = self.backup_path(id)?;
         if !inspect(&p)?.valid {
             return Err(AppError::code("backup_invalid"));
@@ -115,10 +114,28 @@ impl Engine {
 
     pub fn export_config(&self) -> Result<Vec<u8>> {
         let e = Export {
-            app: "FlowDesk".into(), format_version: FORMAT, exported_at: now(), settings: Some(self.settings()), categories: self.categories()?.into_iter().filter(|c| !c.builtin || c.custom_name.is_some()).collect(),
-            extensions: self.mappings()?.into_iter().map(|(extension, m)| ExportedMapping { extension, category_id: m.category, ignored: m.ignored, protected: m.protected, local_content: m.local_content, ai_allowed: m.ai_allowed }).collect(),
-            rules: self.rules()?.into_iter().map(input).collect(), profiles: self.profiles()?.into_iter().filter(|p| !p.builtin).collect(),
-            locations: self.locations()?.into_iter().map(|l| ExportedLocation { name: l.name, path: l.path, icon: l.icon, settings: l.settings, id: l.id }).collect(), destinations: self.destinations()?, dashboard: self.db.get_setting("dashboard_layout")?,
+            app: "FlowDesk".into(),
+            format_version: FORMAT,
+            exported_at: now(),
+            settings: Some(self.settings()),
+            categories: self.categories()?.into_iter().filter(|c| !c.builtin || c.custom_name.is_some()).collect(),
+            extensions: self
+                .mappings()?
+                .into_iter()
+                .map(|(extension, m)| ExportedMapping {
+                    extension,
+                    category_id: m.category,
+                    ignored: m.ignored,
+                    protected: m.protected,
+                    local_content: m.local_content,
+                    ai_allowed: m.ai_allowed,
+                })
+                .collect(),
+            rules: self.rules()?.into_iter().map(input).collect(),
+            profiles: self.profiles()?.into_iter().filter(|p| !p.builtin).collect(),
+            locations: self.locations()?.into_iter().map(|l| ExportedLocation { name: l.name, path: l.path, icon: l.icon, settings: l.settings, id: l.id }).collect(),
+            destinations: self.destinations()?,
+            dashboard: self.db.get_setting("dashboard_layout")?,
         };
         Ok(serde_json::to_vec_pretty(&e)?)
     }
@@ -135,14 +152,31 @@ impl Engine {
         }
         let mut warnings: Vec<String> = e.locations.iter().filter(|l| !Path::new(&l.path).is_dir()).map(|l| l.path.clone()).collect();
         warnings.extend(e.rules.iter().filter(|r| crate::rules::validate(r).is_err()).map(|r| r.name.clone()));
+        let (have_l, have_d) = (self.locations()?, self.destinations()?);
+        let (kept_locations, new_locations) = e.locations.iter().map(|l| l.path.clone()).partition(|p| have_l.iter().any(|h| h.path == *p));
+        let new_destinations = e.destinations.iter().map(|d| d.path.clone()).filter(|p| !have_d.iter().any(|h| h.path == *p)).collect();
         let token = new_id();
-        let p = ImportPreview { token: token.clone(), format_version: e.format_version, rules: e.rules.len(), categories: e.categories.len(), profiles: e.profiles.len(), locations: e.locations.len(), has_settings: e.settings.is_some(), warnings };
+        let p = ImportPreview {
+            token: token.clone(),
+            format_version: e.format_version,
+            rules: e.rules.len(),
+            categories: e.categories.len(),
+            profiles: e.profiles.len(),
+            locations: e.locations.len(),
+            has_settings: e.settings.is_some(),
+            new_locations,
+            kept_locations,
+            new_destinations,
+            warnings,
+        };
         let mut i = self.imports.lock();
         i.clear();
         i.insert(token, e);
         Ok(p)
     }
-    /// Aplica uma importação já validada. Não executa regras; as localizações ficam com a monitorização desligada.
+    /// Aplica uma importação já validada. Um ficheiro nunca enfraquece proteções nem concede autorizações:
+    /// as localizações existentes ficam como estão, as novas entram desativadas, as regras também, os destinos
+    /// por autorizar são ignorados e a configuração da Gemini mantém-se.
     pub fn apply_import(&self, token: &str) -> Result<()> {
         let e = self.imports.lock().remove(token).ok_or_else(|| AppError::code("plan_expired"))?;
         self.backup_now("preimport")?;
@@ -155,13 +189,20 @@ impl Engine {
                 if have.iter().any(|h| h.id == c.id) {
                     t.execute("UPDATE categories SET custom_name=?2 WHERE id=?1", params![c.id, name])?;
                 } else {
-                    t.execute("INSERT INTO categories(id,parent_id,name_pt,name_en,custom_name,icon,color) VALUES (?1,?2,?3,?3,?3,?4,?5)", params![c.id, c.parent_id, name, c.icon, c.color])?;
+                    t.execute(
+                        "INSERT INTO categories(id,parent_id,name_pt,name_en,custom_name,icon,color) VALUES (?1,?2,?3,?3,?3,?4,?5)",
+                        params![c.id, c.parent_id, name, c.icon, c.color],
+                    )?;
                 }
             }
             Ok(())
         })?;
+        let maps = self.mappings()?;
         for m in e.extensions {
-            let _ = self.save_extension(ExtensionInput { extension: m.extension, category_id: m.category_id, ignored: m.ignored, protected: m.protected, local_content: m.local_content, ai_allowed: m.ai_allowed });
+            let h = maps.get(&m.extension);
+            let (ignored, protected) = (m.ignored || h.is_some_and(|h| h.ignored), m.protected || h.is_some_and(|h| h.protected));
+            let (local_content, ai_allowed) = (m.local_content && h.is_none_or(|h| h.local_content), m.ai_allowed && h.is_none_or(|h| h.ai_allowed));
+            let _ = self.save_extension(ExtensionInput { extension: m.extension, category_id: m.category_id, ignored, protected, local_content, ai_allowed });
         }
         let known = self.profiles()?;
         for p in e.profiles {
@@ -170,28 +211,31 @@ impl Engine {
                 self.db.lock().execute("INSERT INTO protection_profiles VALUES (?1,?2)", params![p.id, serde_json::to_string(&Profile { builtin: false, ..p.clone() })?])?;
             }
         }
-        // Destinos e localizações voltam a passar pela validação completa; os inválidos são ignorados.
+        // Um destino só se autoriza no seletor nativo: aqui apenas se associam os que já estão autorizados.
+        let authorized = self.destinations()?;
         let mut dest = std::collections::HashMap::new();
         for d in e.destinations {
-            if let Ok(n) = self.add_destination(Path::new(&d.path), &d.kind) {
-                dest.insert(d.id, n.id);
+            if let Some(n) = authorized.iter().find(|n| n.path == d.path) {
+                dest.insert(d.id, n.id.clone());
             }
         }
         let mut locs = std::collections::HashMap::new();
         for l in e.locations {
-            let added = match self.add_location(Path::new(&l.path), "custom") {
-                Err(x) if x.is("location_exists") => self.locations()?.into_iter().find(|h| h.path == l.path),
-                r => r.ok(),
-            };
-            let Some(a) = added else { continue };
+            if let Some(h) = self.locations()?.into_iter().find(|h| h.path == l.path) {
+                locs.insert(l.id, h.id);
+                continue;
+            }
+            let Ok(a) = self.add_location(Path::new(&l.path), "custom") else { continue };
             let mut s = l.settings;
             s.watch.mode = "off".into();
+            s.ai_allowed = false;
             s.central_destination_id = s.central_destination_id.and_then(|i| dest.get(&i).cloned());
-            s.custom_destinations = s.custom_destinations.into_iter().filter_map(|c| Some(CustomDestination { destination_id: dest.get(&c.destination_id)?.clone(), ..c })).collect();
+            s.custom_destinations =
+                s.custom_destinations.into_iter().filter_map(|c| Some(CustomDestination { destination_id: dest.get(&c.destination_id)?.clone(), ..c })).collect();
             if s.destination_mode == "central" && s.central_destination_id.is_none() {
                 s.destination_mode = "internal".into();
             }
-            let patch = LocationPatch { name: Some(l.name), icon: Some(l.icon), settings: Some(s), ..Default::default() };
+            let patch = LocationPatch { name: Some(l.name), icon: Some(l.icon), enabled: Some(false), settings: Some(s), ..Default::default() };
             if let Err(x) = self.update_location(&a.id, patch) {
                 tracing::warn!(code = %x.code, "definições de localização não importadas");
             }
@@ -199,7 +243,9 @@ impl Engine {
         }
         self.import_rules(e.rules, &dest, &locs)?;
         if let Some(mut s) = e.settings {
-            s.general.onboarding_done = self.settings().general.onboarding_done;
+            let current = self.settings();
+            s.general.onboarding_done = current.general.onboarding_done;
+            s.ai = current.ai;
             self.update_settings(s)?;
         }
         if let Some(d) = e.dashboard {
@@ -211,13 +257,10 @@ impl Engine {
     fn import_rules(&self, rules: Vec<RuleInput>, dest: &std::collections::HashMap<String, String>, locs: &std::collections::HashMap<String, String>) -> Result<usize> {
         let mut n = 0;
         for mut r in rules {
-            let had = !r.location_ids.is_empty();
             r.id = None;
+            // Uma regra importada nunca atua sem o utilizador a rever e ativar.
+            r.enabled = false;
             r.location_ids = r.location_ids.iter().filter_map(|l| locs.get(l).cloned()).collect();
-            // Sem as localizações originais, a regra ficaria global: importa-se desativada.
-            if had && r.location_ids.is_empty() {
-                r.enabled = false;
-            }
             for a in &mut r.actions {
                 if let Action::MoveToFolder { destination_id, .. } = a
                     && let Some(d) = dest.get(destination_id)
@@ -250,11 +293,10 @@ impl Engine {
 
     /// Limpa apenas dados internos. Nunca toca em ficheiros do utilizador.
     pub fn clear_data(&self, target: &str) -> Result<()> {
-        if ["index", "history", "factory"].contains(&target) && self.tasks.active() > 0 {
-            return Err(AppError::code("task_busy"));
-        }
+        let _all = ["index", "history", "factory"].contains(&target).then(|| self.tasks.exclusive()).transpose()?;
         const HISTORY: &str = "DELETE FROM operation_journal; DELETE FROM file_operations; DELETE FROM organization_sessions;";
-        const INDEX: &str = "DELETE FROM file_index; DELETE FROM duplicate_entries; DELETE FROM duplicate_groups; UPDATE locations SET file_count=0,total_size=0,last_scan_at=NULL;";
+        const INDEX: &str =
+            "DELETE FROM file_index; DELETE FROM duplicate_entries; DELETE FROM duplicate_groups; UPDATE locations SET file_count=0,total_size=0,last_scan_at=NULL;";
         let run = |sql: &str| self.db.tx(|t| Ok(t.execute_batch(sql)?));
         match target {
             "cache" => run("DELETE FROM classification_cache; DELETE FROM search_history;")?,
@@ -285,7 +327,16 @@ impl Engine {
     }
 }
 fn input(r: Rule) -> RuleInput {
-    RuleInput { id: Some(r.id), name: r.name, description: r.description, enabled: r.enabled, location_ids: r.location_ids, match_mode: r.match_mode, conditions: r.conditions, actions: r.actions }
+    RuleInput {
+        id: Some(r.id),
+        name: r.name,
+        description: r.description,
+        enabled: r.enabled,
+        location_ids: r.location_ids,
+        match_mode: r.match_mode,
+        conditions: r.conditions,
+        actions: r.actions,
+    }
 }
 fn inspect(p: &Path) -> Result<BackupInfo> {
     let id = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
@@ -293,5 +344,13 @@ fn inspect(p: &Path) -> Result<BackupInfo> {
     let c = Connection::open_with_flags(p, OpenFlags::SQLITE_OPEN_READ_ONLY);
     let v = c.as_ref().ok().and_then(|c| database::version_of(c).ok()).unwrap_or(0);
     let valid = v > 0 && v <= database::schema_version() && c.is_ok_and(|c| database::integrity_ok(&c));
-    Ok(BackupInfo { path: p.to_string_lossy().into(), created_at: m.modified().map(|t| fmt_time(t.into())).unwrap_or_default(), size: m.len(), valid, schema_version: v, automatic: id.ends_with("-auto"), id })
+    Ok(BackupInfo {
+        path: p.to_string_lossy().into(),
+        created_at: m.modified().map(|t| fmt_time(t.into())).unwrap_or_default(),
+        size: m.len(),
+        valid,
+        schema_version: v,
+        automatic: id.ends_with("-auto"),
+        id,
+    })
 }

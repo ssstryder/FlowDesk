@@ -1,2 +1,9 @@
 src/types/ipc.ts
 src/services/api.ts
+src-tauri/gen
+*.md
+src-tauri/capabilities
+src-tauri/tauri.conf.json
+.claude
+.impeccable
+tests/ipc-contract.generated.ts

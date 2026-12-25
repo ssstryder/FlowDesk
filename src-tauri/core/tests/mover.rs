@@ -53,7 +53,15 @@ impl T {
         platform::current().metadata(&self.p(s)).unwrap().identity()
     }
     fn req(&self, copy: bool) -> MoveRequest {
-        MoveRequest { source_root: self.p("src"), source: self.p("src/a.txt"), dest_root: self.p("dst"), dest_dir: self.p("dst/Documentos/Faturas"), name: "a.txt".into(), expected: self.id("src/a.txt"), force_copy: copy }
+        MoveRequest {
+            source_root: self.p("src"),
+            source: self.p("src/a.txt"),
+            dest_root: self.p("dst"),
+            dest_dir: self.p("dst/Documentos/Faturas"),
+            name: "a.txt".into(),
+            expected: self.id("src/a.txt"),
+            force_copy: copy,
+        }
     }
     fn go(&self, r: &MoveRequest, h: &H) -> Result<MoveOutcome> {
         platform::current().move_file(r, h)
@@ -152,10 +160,13 @@ fn corrupted_copy_never_removes_the_source() {
     let t = T::new();
     let dir = t.p(DEST);
     let h = H {
-        act: Some((Point::BeforeVerify, Box::new(move || {
-            let tmp = std::fs::read_dir(&dir).unwrap().flatten().next().unwrap().path();
-            std::fs::write(tmp, "corromp!").unwrap();
-        }))),
+        act: Some((
+            Point::BeforeVerify,
+            Box::new(move || {
+                let tmp = std::fs::read_dir(&dir).unwrap().flatten().next().unwrap().path();
+                std::fs::write(tmp, "corromp!").unwrap();
+            }),
+        )),
         ..Default::default()
     };
     assert!(t.go(&t.req(true), &h).unwrap_err().is("integrity_failed"));
@@ -170,7 +181,8 @@ fn crash_at_any_point_never_loses_the_file() {
             let t = T::new();
             let h = H { fail: Some((p, "interrupted")), ..Default::default() };
             let r = t.go(&t.req(copy), &h);
-            let all: Vec<String> = [t.p("src"), t.p(DEST)].iter().flat_map(std::fs::read_dir).flat_map(|d| d.flatten()).map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
+            let all: Vec<String> =
+                [t.p("src"), t.p(DEST)].iter().flat_map(std::fs::read_dir).flat_map(|d| d.flatten()).map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
             assert!(all.iter().any(|c| c == "original"), "perdido em {p:?} copy={copy}");
             if r.is_err() {
                 assert!(!h.intents.lock().is_empty(), "sem intenção registada em {p:?}");

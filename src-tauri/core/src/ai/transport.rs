@@ -47,15 +47,26 @@ impl Transport for Http {
 pub struct Simulated(pub Arc<RwLock<Faults>>);
 impl Transport for Simulated {
     fn post(&self, _: &str, _: &str, body: &Value, _: Duration) -> Result<(u16, String)> {
-        let reply = |text: String| Ok((200, json!({ "candidates": [{ "content": { "parts": [{ "text": text }] }, "finishReason": "STOP" }], "usageMetadata": { "promptTokenCount": 100, "candidatesTokenCount": 40 } }).to_string()));
-        let ids: Vec<String> = body["contents"][0]["parts"].as_array().into_iter().flatten().filter_map(|p| serde_json::from_str::<Value>(p["text"].as_str()?).ok()?["file_id"].as_str().map(String::from)).collect();
+        let reply = |text: String| {
+            Ok((200, json!({ "candidates": [{ "content": { "parts": [{ "text": text }] }, "finishReason": "STOP" }], "usageMetadata": { "promptTokenCount": 100, "candidatesTokenCount": 40 } }).to_string()))
+        };
+        let ids: Vec<String> = body["contents"][0]["parts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| serde_json::from_str::<Value>(p["text"].as_str()?).ok()?["file_id"].as_str().map(String::from))
+            .collect();
         match self.0.read().ai.as_str() {
             "timeout" => err("ai_timeout", "simulado"),
             "offline" => err("ai_offline", "simulado"),
             "rateLimited" => Ok((429, r#"{"error":{"status":"RESOURCE_EXHAUSTED"}}"#.into())),
             "invalidJson" => reply("{isto não é json".into()),
-            "malicious" => reply(json!(ids.iter().map(|i| json!({ "file_id": i, "category": "../../../etc", "confidence": 1, "reason": "rm -rf /" })).collect::<Vec<_>>()).to_string()),
-            _ => reply(json!(ids.iter().map(|i| json!({ "file_id": i, "category": "documents.work", "confidence": 0.9, "reason": "Resposta simulada" })).collect::<Vec<_>>()).to_string()),
+            "malicious" => {
+                reply(json!(ids.iter().map(|i| json!({ "file_id": i, "category": "../../../etc", "confidence": 1, "reason": "rm -rf /" })).collect::<Vec<_>>()).to_string())
+            }
+            _ => reply(
+                json!(ids.iter().map(|i| json!({ "file_id": i, "category": "documents.work", "confidence": 0.9, "reason": "Resposta simulada" })).collect::<Vec<_>>()).to_string(),
+            ),
         }
     }
     fn get(&self, _: &str, _: &str, _: Duration) -> Result<(u16, String)> {

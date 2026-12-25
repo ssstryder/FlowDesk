@@ -102,27 +102,42 @@ pub fn create_tray(app: &AppHandle, pt: bool) -> Result<()> {
 pub fn create_menu(app: &AppHandle, pt: bool) -> Result<()> {
     let l = |a: &'static str, b: &'static str| Some(if pt { a } else { b });
     let sep = PredefinedMenuItem::separator(app)?;
-    let main = Submenu::with_items(app, "FlowDesk", true, &[
-        &PredefinedMenuItem::hide(app, l("Ocultar FlowDesk", "Hide FlowDesk"))?,
-        &PredefinedMenuItem::hide_others(app, l("Ocultar outras", "Hide Others"))?,
-        &PredefinedMenuItem::show_all(app, l("Mostrar tudo", "Show All"))?,
-        &sep,
-        &PredefinedMenuItem::quit(app, l("Terminar FlowDesk", "Quit FlowDesk"))?,
-    ])?;
-    let edit = Submenu::with_items(app, if pt { "Editar" } else { "Edit" }, true, &[
-        &PredefinedMenuItem::undo(app, l("Desfazer", "Undo"))?,
-        &PredefinedMenuItem::redo(app, l("Refazer", "Redo"))?,
-        &sep,
-        &PredefinedMenuItem::cut(app, l("Cortar", "Cut"))?,
-        &PredefinedMenuItem::copy(app, l("Copiar", "Copy"))?,
-        &PredefinedMenuItem::paste(app, l("Colar", "Paste"))?,
-        &PredefinedMenuItem::select_all(app, l("Selecionar tudo", "Select All"))?,
-    ])?;
-    let window = Submenu::with_items(app, if pt { "Janela" } else { "Window" }, true, &[
-        &PredefinedMenuItem::minimize(app, l("Minimizar", "Minimize"))?,
-        &PredefinedMenuItem::fullscreen(app, l("Ecrã inteiro", "Full Screen"))?,
-        &PredefinedMenuItem::close_window(app, l("Fechar janela", "Close Window"))?,
-    ])?;
+    let main = Submenu::with_items(
+        app,
+        "FlowDesk",
+        true,
+        &[
+            &PredefinedMenuItem::hide(app, l("Ocultar FlowDesk", "Hide FlowDesk"))?,
+            &PredefinedMenuItem::hide_others(app, l("Ocultar outras", "Hide Others"))?,
+            &PredefinedMenuItem::show_all(app, l("Mostrar tudo", "Show All"))?,
+            &sep,
+            &PredefinedMenuItem::quit(app, l("Terminar FlowDesk", "Quit FlowDesk"))?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        if pt { "Editar" } else { "Edit" },
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, l("Desfazer", "Undo"))?,
+            &PredefinedMenuItem::redo(app, l("Refazer", "Redo"))?,
+            &sep,
+            &PredefinedMenuItem::cut(app, l("Cortar", "Cut"))?,
+            &PredefinedMenuItem::copy(app, l("Copiar", "Copy"))?,
+            &PredefinedMenuItem::paste(app, l("Colar", "Paste"))?,
+            &PredefinedMenuItem::select_all(app, l("Selecionar tudo", "Select All"))?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        app,
+        if pt { "Janela" } else { "Window" },
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, l("Minimizar", "Minimize"))?,
+            &PredefinedMenuItem::fullscreen(app, l("Ecrã inteiro", "Full Screen"))?,
+            &PredefinedMenuItem::close_window(app, l("Fechar janela", "Close Window"))?,
+        ],
+    )?;
     app.set_menu(Menu::with_items(app, &[&main, &edit, &window])?)?;
     Ok(())
 }

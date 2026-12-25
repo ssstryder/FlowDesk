@@ -41,6 +41,7 @@ pub struct TaskManager {
     slot: Condvar,
     locks: Mutex<Vec<PathBuf>>,
     unlocked: Condvar,
+    closing: std::sync::atomic::AtomicBool,
 }
 
 pub struct TaskCtx {
@@ -136,6 +137,18 @@ impl TaskManager {
         Ok(TreeLock(self, roots))
     }
 
+    /// Reserva tudo: nenhuma tarefa, undo, extração ou recuperação pode estar a decorrer nem começar entretanto.
+    pub fn exclusive(&self) -> Result<TreeLock<'_>> {
+        let l = self.lock_trees(vec![PathBuf::from("/")], None)?;
+        if self.active() > 0 { Err(AppError::code("task_busy")) } else { Ok(l) }
+    }
+    pub fn busy(&self) -> bool {
+        self.active() > 0 || !self.locks.lock().is_empty()
+    }
+    /// A aplicação está a terminar: as operações longas param no próximo ponto seguro.
+    pub fn check_open(&self) -> Result<()> {
+        if self.closing.load(std::sync::atomic::Ordering::Relaxed) { Err(AppError::code("cancelled")) } else { Ok(()) }
+    }
     pub fn list(&self) -> Vec<Task> {
         self.list.lock().iter().map(|h| h.inner.lock().task.clone()).collect()
     }
@@ -158,16 +171,23 @@ impl TaskManager {
         self.slot.notify_all();
         Ok(())
     }
-    pub fn pause(&self, id: &str) -> Result<()> { self.control(id, Control::Pause) }
-    pub fn resume(&self, id: &str) -> Result<()> { self.control(id, Control::Run) }
-    pub fn cancel(&self, id: &str) -> Result<()> { self.control(id, Control::Cancel) }
+    pub fn pause(&self, id: &str) -> Result<()> {
+        self.control(id, Control::Pause)
+    }
+    pub fn resume(&self, id: &str) -> Result<()> {
+        self.control(id, Control::Run)
+    }
+    pub fn cancel(&self, id: &str) -> Result<()> {
+        self.control(id, Control::Cancel)
+    }
     /// Pede o fim de todas as tarefas e espera que cheguem a um ponto seguro.
     pub fn shutdown(&self, max: Duration) {
+        self.closing.store(true, std::sync::atomic::Ordering::Relaxed);
         for t in self.list() {
             let _ = self.cancel(&t.id);
         }
         let start = Instant::now();
-        while self.active() > 0 && start.elapsed() < max {
+        while self.busy() && start.elapsed() < max {
             std::thread::sleep(Duration::from_millis(25));
         }
     }
@@ -175,8 +195,22 @@ impl TaskManager {
     pub fn spawn(engine: &Arc<Engine>, kind: &str, location: Option<&str>, f: impl FnOnce(&TaskCtx) -> Result<()> + Send + 'static) -> String {
         let id = new_id();
         let task = Task {
-            id: id.clone(), kind: kind.into(), state: "queued".into(), location_id: location.map(String::from), stage: "queued".into(), processed: 0, total: None, started_at: None, finished_at: None,
-            elapsed_ms: 0, eta_ms: None, error_count: 0, error: None, can_pause: kind != "backup" && kind != "recovery", can_cancel: true, result_id: None,
+            id: id.clone(),
+            kind: kind.into(),
+            state: "queued".into(),
+            location_id: location.map(String::from),
+            stage: "queued".into(),
+            processed: 0,
+            total: None,
+            started_at: None,
+            finished_at: None,
+            elapsed_ms: 0,
+            eta_ms: None,
+            error_count: 0,
+            error: None,
+            can_pause: kind != "backup" && kind != "recovery",
+            can_cancel: true,
+            result_id: None,
         };
         let n = Instant::now();
         let handle = Arc::new(Handle { inner: Mutex::new(Inner { task, control: Control::Run, started: None, stage_started: n, last_emit: n }), wake: Condvar::new() });
@@ -238,7 +272,8 @@ impl TaskCtx {
                 tracing::error!(kind = %i.task.kind, code = %e.code, detail = %e.message, "tarefa falhou");
                 "failed"
             }
-        }.into();
+        }
+        .into();
         if i.task.state == "completed" {
             i.task.stage = "done".into();
         }

@@ -163,15 +163,25 @@ mod imp {
             check(&stat(sdir, src_name)?, req.expected)
         };
         let (name, n) = place(req, ddir, &before, sdir, src_name)?;
-        hooks.checkpoint(Point::AfterMove)?;
-        hooks.verifying()?;
-        hooks.checkpoint(Point::BeforeVerify)?;
-        let got = identity(&stat(ddir, OsStr::new(&name))?);
-        if (got.dev, got.ino) != (req.expected.dev, req.expected.ino) {
-            // Alguém trocou o ficheiro entre a verificação e o rename: devolve-o, sem substituir nada.
-            let _ = rustix::fs::renameat_with(ddir, name.as_str(), sdir, src_name, RenameFlags::NOREPLACE);
-            return err("file_changed", "o ficheiro foi trocado durante a movimentação");
-        }
+        let verify = || -> Result<Identity> {
+            hooks.checkpoint(Point::AfterMove)?;
+            hooks.verifying()?;
+            hooks.checkpoint(Point::BeforeVerify)?;
+            let got = identity(&stat(ddir, OsStr::new(&name))?);
+            // Alguém trocou o ficheiro entre a verificação e o rename.
+            if (got.dev, got.ino) != (req.expected.dev, req.expected.ino) { err("file_changed", "o ficheiro foi trocado durante a movimentação") } else { Ok(got) }
+        };
+        let got = match verify() {
+            Ok(g) => g,
+            Err(e) if e.is("interrupted") => return Err(e),
+            // O ficheiro já mudou de sítio: devolve-o sem substituir nada; se não for possível, o utilizador decide.
+            Err(e) => {
+                return match rustix::fs::renameat_with(ddir, name.as_str(), sdir, src_name, RenameFlags::NOREPLACE) {
+                    Ok(()) => Err(e),
+                    Err(_) => err("move_unconfirmed", e.code),
+                };
+            }
+        };
         let _ = rustix::fs::fsync(ddir);
         Ok(MoveOutcome { dest: req.dest_dir.join(&name), identity: got, hash: None, renamed: n > 1 })
     }

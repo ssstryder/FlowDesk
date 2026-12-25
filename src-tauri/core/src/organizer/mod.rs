@@ -3,14 +3,15 @@ mod destination;
 pub mod execute;
 mod plan;
 
-use crate::domain::{Location, Plan, PlanItem};
+use crate::domain::{Location, Plan, PlanItem, Reason};
 use crate::engine::Engine;
 use crate::errors::{AppError, Result, err};
 use crate::platform::Identity;
+use crate::safety::Guard;
 use crate::tasks::TaskManager;
 pub use plan::{Options, build};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Movimentação concreta associada a um item do plano.
@@ -34,6 +35,7 @@ pub struct StoredPlan {
     pub plan: Plan,
     pub jobs: HashMap<u64, Job>,
     pub modified: HashMap<u64, Option<chrono::DateTime<chrono::Utc>>>,
+    pub fingerprint: String,
 }
 
 const MAX_PLANS: usize = 10;
@@ -50,6 +52,33 @@ fn usable(e: &Engine, id: &str) -> Result<Location> {
 }
 
 impl Engine {
+    /// Resume tudo o que decide se um ficheiro pode ser tocado. Se mudar, um plano deixa de ser válido.
+    pub(crate) fn fingerprint(&self, location: &str) -> Result<String> {
+        let l = self.location(location)?;
+        let s = self.settings();
+        let mut maps: Vec<_> = self.mappings()?.into_iter().map(|(x, m)| (x, m.category, m.ignored, m.protected, m.local_content, m.ai_allowed)).collect();
+        maps.sort();
+        let parts = (
+            maps,
+            &l.enabled,
+            &l.settings,
+            self.profile(&l.settings.profile_id)?,
+            &s.organization,
+            self.rules_version()?,
+            self.destinations()?.into_iter().map(|d| d.path).collect::<Vec<_>>(),
+        );
+        Ok(blake3::hash(&serde_json::to_vec(&parts)?).to_hex().to_string())
+    }
+    pub(crate) fn is_managed(&self, dir: &Path) -> bool {
+        self.db.lock().query_row("SELECT EXISTS(SELECT 1 FROM managed_folders WHERE path=?1)", [dir.to_string_lossy()], |r| r.get(0)).unwrap_or(false)
+    }
+    /// Uma pasta de destino existente pode ser um projeto ou estar excluída: nesse caso nada entra nela.
+    pub(crate) fn dest_blocked(&self, guard: &Guard, root: &Path, dir: &Path) -> Option<Reason> {
+        dir.ancestors().take_while(|d| *d != root).filter_map(|d| Some((d, self.platform.metadata(d).ok()?))).find_map(|(d, m)| {
+            // Outra localização pode ser destino; as pastas criadas pela FlowDesk não são bloqueadas pelo perfil.
+            guard.check_dir(d, &m).filter(|r| r.code != "nested_location" && (r.code != "profile" || !self.is_managed(d)))
+        })
+    }
     pub(crate) fn store_plan(&self, p: StoredPlan) -> Arc<StoredPlan> {
         let p = Arc::new(p);
         let mut l = self.plans.lock();
@@ -99,6 +128,9 @@ impl Engine {
     pub fn execute_plan(self: &Arc<Self>, plan_id: &str) -> Result<String> {
         let p = self.stored(plan_id)?;
         let id = usable(self, &p.plan.location_id)?.id;
+        if self.fingerprint(&id)? != p.fingerprint {
+            return err("plan_expired", "as regras ou proteções mudaram desde a simulação");
+        }
         // Um plano só se executa uma vez.
         self.plans.lock().retain(|x| x.plan.id != plan_id);
         Ok(TaskManager::spawn(self, "organize", Some(&id.clone()), move |c| {
@@ -122,7 +154,8 @@ impl Engine {
 /// A localização e todos os destinos externos que ela pode usar.
 fn lock_roots(e: &Engine, l: &Location) -> Result<Vec<PathBuf>> {
     let mut v = vec![PathBuf::from(&l.path)];
-    let external = l.settings.destination_mode != "internal" || e.rules()?.iter().any(|r| r.enabled && r.actions.iter().any(|a| matches!(a, crate::domain::Action::MoveToFolder { .. })));
+    let external =
+        l.settings.destination_mode != "internal" || e.rules()?.iter().any(|r| r.enabled && r.actions.iter().any(|a| matches!(a, crate::domain::Action::MoveToFolder { .. })));
     if external {
         v.extend(e.destinations()?.into_iter().map(|d| PathBuf::from(d.path)));
     }

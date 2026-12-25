@@ -59,6 +59,22 @@ export function ImportExport() {
             <p className="text-text2">
               {t(preview.hasSettings ? "settings.data.withSettings" : "settings.data.withoutSettings")}
             </p>
+            <p className="text-text2">{t("settings.data.importSafe")}</p>
+            {(["newLocations", "keptLocations", "newDestinations"] as const).map(
+              (k) =>
+                preview[k].length > 0 && (
+                  <div key={k}>
+                    <p className="font-medium">{t(`settings.data.${k}`)}</p>
+                    <ul className="list-disc pl-4 text-text2">
+                      {preview[k].map((p) => (
+                        <li key={p} className="break-all">
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ),
+            )}
             {preview.warnings.length > 0 && (
               <Notice tone="warning" title={t("settings.data.warnings")}>
                 <ul className="list-disc pl-4">

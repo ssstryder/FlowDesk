@@ -12,3 +12,6 @@ src-tauri/gen/schemas/
 *.db-wal
 *.db-shm
 graphify-out/
+
+# Cache de ferramentas
+.impeccable/

@@ -9,6 +9,7 @@ use crate::domain::now;
 use crate::engine::Engine;
 use crate::errors::{AppError, Result, err};
 use crate::filesystem::{hashing, names};
+use crate::platform::Identity;
 use parking_lot::Mutex;
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -56,6 +57,7 @@ pub struct Candidate {
     pub modified: Option<String>,
     pub local_category: String,
     pub extracted: Option<Extracted>,
+    pub identity: Identity,
 }
 #[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
 pub struct Verdict {
@@ -143,7 +145,11 @@ impl AiService {
         let from = (chrono::Local::now() - chrono::Duration::days(days.clamp(1, 400))).format("%Y-%m-%d").to_string();
         let c = e.db.lock();
         let mut q = c.prepare("SELECT day,requests,files,failures,input_tokens,output_tokens FROM ai_usage WHERE day>=?1 ORDER BY day")?;
-        let v = q.query_map([from], |r| Ok(AiUsageDay { day: r.get(0)?, requests: r.get(1)?, files: r.get(2)?, failures: r.get(3)?, input_tokens: r.get(4)?, output_tokens: r.get(5)? }))?.collect::<rusqlite::Result<_>>()?;
+        let v = q
+            .query_map([from], |r| {
+                Ok(AiUsageDay { day: r.get(0)?, requests: r.get(1)?, files: r.get(2)?, failures: r.get(3)?, input_tokens: r.get(4)?, output_tokens: r.get(5)? })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(v)
     }
 
@@ -164,10 +170,16 @@ impl AiService {
                 st.last_error = None;
                 st.failures = 0;
                 st.open_until = None;
-                Ok(v["models"].as_array().into_iter().flatten().filter(|m| m["supportedGenerationMethods"].as_array().is_some_and(|a| a.iter().any(|x| x == "generateContent"))).filter_map(|m| {
-                    let id = m["name"].as_str()?.strip_prefix("models/")?.to_string();
-                    Some(AiModel { display_name: m["displayName"].as_str().unwrap_or(&id).to_string(), id })
-                }).collect())
+                Ok(v["models"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|m| m["supportedGenerationMethods"].as_array().is_some_and(|a| a.iter().any(|x| x == "generateContent")))
+                    .filter_map(|m| {
+                        let id = m["name"].as_str()?.strip_prefix("models/")?.to_string();
+                        Some(AiModel { display_name: m["displayName"].as_str().unwrap_or(&id).to_string(), id })
+                    })
+                    .collect())
             }
         }
     }
@@ -244,7 +256,15 @@ impl AiService {
     }
 
     /// Classifica candidatos em lotes. Devolve o que conseguiu e o primeiro erro que obrigou a parar.
-    pub fn classify(&self, e: &Engine, location: &str, files: Vec<Candidate>, cancelled: &dyn Fn() -> Result<()>, progress: &dyn Fn(usize)) -> Result<(HashMap<PathBuf, Verdict>, u32, Option<AppError>)> {
+    pub fn classify(
+        &self,
+        e: &Engine,
+        location: &str,
+        fingerprint: &str,
+        files: Vec<Candidate>,
+        cancelled: &dyn Fn() -> Result<()>,
+        progress: &dyn Fn(usize),
+    ) -> Result<(HashMap<PathBuf, Verdict>, u32, Option<AppError>)> {
         let mut out = HashMap::new();
         let mut requests = 0;
         if self.key(e)?.is_none() {
@@ -272,7 +292,8 @@ impl AiService {
             // As definições são relidas a cada lote: uma alteração de privacidade tem efeito imediato.
             let s = e.settings();
             let loc = &e.location(location)?.settings;
-            if !s.ai.enabled || s.ai.privacy_level == 0 || !loc.ai_allowed {
+            // Se as regras, exclusões ou extensões mudaram desde a análise, nada mais é enviado.
+            if !s.ai.enabled || s.ai.privacy_level == 0 || !loc.ai_allowed || e.fingerprint(location)? != fingerprint {
                 return Ok((out, requests, Some(AppError::code("ai_disabled"))));
             }
             let size = if s.ai.privacy_level == 3 { 1 } else { s.ai.max_files_per_request };
@@ -297,7 +318,16 @@ impl AiService {
             let sent = body.to_string().len() as i64;
             let start = Instant::now();
             requests += 1;
-            let fresh = || if e.settings().ai == s.ai && e.location(location)?.settings == *loc { Ok(()) } else { err(CHANGED, "") };
+            let fresh = || {
+                if e.settings().ai == s.ai
+                    && e.fingerprint(location)? == fingerprint
+                    && ids.values().all(|v: &(String, &Vec<Candidate>)| privacy::allowed(e, &s, loc, &v.1[0]).is_ok())
+                {
+                    Ok(())
+                } else {
+                    err(CHANGED, "")
+                }
+            };
             let r = self.request(e, &s, &body, cancelled, &fresh).and_then(|v| Ok((response::parse(&v, &ids.keys().cloned().collect::<Vec<_>>(), &allowed)?, v)));
             if r.as_ref().is_err_and(|x| x.is(CHANGED)) {
                 // Volta a preparar o lote com as permissões atuais; nada foi enviado.
@@ -310,13 +340,19 @@ impl AiService {
             {
                 let c = e.db.lock();
                 let outcome = r.as_ref().err().map_or("ok".to_string(), |x| x.code.clone());
-                c.execute("INSERT INTO ai_request_metadata(at,model,privacy_level,files,bytes_sent,outcome,duration_ms) VALUES (?1,?2,?3,?4,?5,?6,?7)", params![now(), s.ai.model, s.ai.privacy_level, ids.len() as i64, sent, outcome, start.elapsed().as_millis() as i64])?;
+                c.execute(
+                    "INSERT INTO ai_request_metadata(at,model,privacy_level,files,bytes_sent,outcome,duration_ms) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                    params![now(), s.ai.model, s.ai.privacy_level, ids.len() as i64, sent, outcome, start.elapsed().as_millis() as i64],
+                )?;
             }
             match r {
                 Ok((verdicts, raw)) => {
                     let u = &raw["usageMetadata"];
                     let c = e.db.lock();
-                    c.execute("UPDATE ai_usage SET files=files+?2, input_tokens=input_tokens+?3, output_tokens=output_tokens+?4 WHERE day=?1", params![today(), verdicts.len() as i64, u["promptTokenCount"].as_i64().unwrap_or(0), u["candidatesTokenCount"].as_i64().unwrap_or(0)])?;
+                    c.execute(
+                        "UPDATE ai_usage SET files=files+?2, input_tokens=input_tokens+?3, output_tokens=output_tokens+?4 WHERE day=?1",
+                        params![today(), verdicts.len() as i64, u["promptTokenCount"].as_i64().unwrap_or(0), u["candidatesTokenCount"].as_i64().unwrap_or(0)],
+                    )?;
                     for (id, v) in verdicts {
                         let (k, fs) = &ids[&id];
                         c.execute("INSERT OR REPLACE INTO classification_cache VALUES (?1,?2,?3,?4)", params![k, serde_json::to_string(&v)?, s.ai.model, now()])?;
@@ -361,7 +397,17 @@ fn cache_key(e: &Engine, f: &Candidate, allowed: &[String]) -> Result<String> {
     let s = e.settings();
     let mut h = blake3::Hasher::new();
     let print = hashing::edges(&f.path, f.size).unwrap_or_default();
-    for p in [&print, &f.name, &f.size.to_string(), &s.ai.model, &s.ai.privacy_level.to_string(), &s.ai.max_excerpt_bytes.to_string(), classifier::VERSION, &e.rules_version()?, &allowed.join(",")] {
+    for p in [
+        &print,
+        &f.name,
+        &f.size.to_string(),
+        &s.ai.model,
+        &s.ai.privacy_level.to_string(),
+        &s.ai.max_excerpt_bytes.to_string(),
+        classifier::VERSION,
+        &e.rules_version()?,
+        &allowed.join(","),
+    ] {
         h.update(p.as_bytes());
         h.update(b"\0");
     }

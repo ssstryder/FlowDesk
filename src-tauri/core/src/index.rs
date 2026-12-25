@@ -20,8 +20,20 @@ const COLS: &str = "id,location_id,path,name,extension,kind,size,allocated,creat
 pub(crate) fn file_row(r: &Row) -> rusqlite::Result<FileEntry> {
     let reason: Option<String> = r.get(12)?;
     Ok(FileEntry {
-        id: r.get(0)?, location_id: r.get(1)?, path: r.get(2)?, name: r.get(3)?, extension: r.get(4)?, kind: r.get(5)?, size: r.get(6)?, allocated: r.get(7)?, created_at: r.get(8)?, modified_at: r.get(9)?,
-        accessed_at: r.get(10)?, category_id: r.get(11)?, protected: reason.is_some(), protected_reason: reason,
+        id: r.get(0)?,
+        location_id: r.get(1)?,
+        path: r.get(2)?,
+        name: r.get(3)?,
+        extension: r.get(4)?,
+        kind: r.get(5)?,
+        size: r.get(6)?,
+        allocated: r.get(7)?,
+        created_at: r.get(8)?,
+        modified_at: r.get(9)?,
+        accessed_at: r.get(10)?,
+        category_id: r.get(11)?,
+        protected: reason.is_some(),
+        protected_reason: reason,
     })
 }
 pub(crate) fn file_cols() -> &'static str {
@@ -181,7 +193,8 @@ impl Engine {
     /// Atualiza o índice de seis em seis horas, se houver localizações e energia.
     pub(crate) fn schedule_index(self: &Arc<Self>) -> Result<()> {
         let limit = fmt_time(chrono::Utc::now() - chrono::Duration::hours(6));
-        let stale: bool = self.db.lock().query_row("SELECT EXISTS(SELECT 1 FROM locations WHERE enabled=1 AND (last_scan_at IS NULL OR last_scan_at<?1))", [limit], |r| r.get(0))?;
+        let stale: bool =
+            self.db.lock().query_row("SELECT EXISTS(SELECT 1 FROM locations WHERE enabled=1 AND (last_scan_at IS NULL OR last_scan_at<?1))", [limit], |r| r.get(0))?;
         // Localizações sem acesso nunca atualizam a data: não insistir continuamente.
         let tried = self.db.get_setting::<String>("last_auto_index")?.is_some_and(|t| t > fmt_time(chrono::Utc::now() - chrono::Duration::hours(1)));
         if stale && !tried && self.tasks.active() == 0 && !(self.on_battery() && self.settings().performance.on_battery == "pause") {

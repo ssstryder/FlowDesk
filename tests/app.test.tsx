@@ -23,7 +23,7 @@ describe("navigation", () => {
         expect(within(nav).getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("aria-current", "page"),
       );
       expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
-      expect(screen.queryByText(i18n.t("app.pageFailed"))).not.toBeInTheDocument();
+      expect(screen.queryByText(i18n.t("errors.unknown"))).not.toBeInTheDocument();
     }
     i18n.options.saveMissing = false;
     i18n.off("missingKey");

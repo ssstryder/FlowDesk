@@ -28,7 +28,13 @@ pub fn set_level(level: &str) {
     }
 }
 fn log_files(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut v: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("flowdesk.log"))).collect();
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("flowdesk.log")))
+        .collect();
     v.sort();
     v
 }
@@ -89,10 +95,23 @@ impl Engine {
         let locs = self.locations()?;
         let journal_mode = self.db.lock().query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
         Ok(Diagnostics {
-            version: version.into(), os: self.platform.os_version(), arch: std::env::consts::ARCH.into(), db_path: self.db.path.to_string_lossy().into(), db_size: std::fs::metadata(&self.db.path).map_or(0, |m| m.len()), db_ok: self.check_database(),
-            schema_version: database::schema_version(), journal_mode, watcher_active: !self.monitoring_paused() && locs.iter().any(|l| l.enabled && !["off", "manual"].contains(&l.settings.watch.mode.as_str())), watched_locations: self.watch.watched_count(),
-            ai: self.ai.status(self)?, locations: locs.into_iter().map(|l| LocationHealth { id: l.id, name: l.name, status: l.status, detail: l.status_detail }).collect(), running_tasks: self.tasks.active(), recent_errors: self.logs(Some("ERROR"), 20)?,
-            disk_available: self.platform.volume(&self.data_dir).ok().map(|v| v.available), last_backup_at: self.backups()?.first().map(|b| b.created_at.clone()), on_battery: self.platform.on_battery(),
+            version: version.into(),
+            os: self.platform.os_version(),
+            arch: std::env::consts::ARCH.into(),
+            db_path: self.db.path.to_string_lossy().into(),
+            db_size: std::fs::metadata(&self.db.path).map_or(0, |m| m.len()),
+            db_ok: self.check_database(),
+            schema_version: database::schema_version(),
+            journal_mode,
+            watcher_active: !self.monitoring_paused() && locs.iter().any(|l| l.enabled && !["off", "manual"].contains(&l.settings.watch.mode.as_str())),
+            watched_locations: self.watch.watched_count(),
+            ai: self.ai.status(self)?,
+            locations: locs.into_iter().map(|l| LocationHealth { id: l.id, name: l.name, status: l.status, detail: l.status_detail }).collect(),
+            running_tasks: self.tasks.active(),
+            recent_errors: self.logs(Some("ERROR"), 20)?,
+            disk_available: self.platform.volume(&self.data_dir).ok().map(|v| v.available),
+            last_backup_at: self.backups()?.first().map(|b| b.created_at.clone()),
+            on_battery: self.platform.on_battery(),
         })
     }
     /// Relatório exportável: sem caminhos pessoais, chaves nem conteúdo.
@@ -108,6 +127,10 @@ impl Engine {
         if let Some(h) = self.platform.home() {
             s = s.replace(&*h.to_string_lossy(), "~");
         }
+        // Os erros podem citar pastas do utilizador: nenhum caminho sai no relatório.
+        static PATHS: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r#"(?:~|/Users|/Volumes|/private|/var|/tmp)/[^"\\]*"#).expect("padrão integrado"));
+        s = PATHS.replace_all(&s, "[caminho]").into_owned();
         Ok(s.into_bytes())
     }
 }

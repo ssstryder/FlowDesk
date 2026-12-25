@@ -8,31 +8,186 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const PACKAGES: &[&str] = &[
-    "app", "bundle", "framework", "plugin", "kext", "prefpane", "saver", "qlgenerator", "mdimporter", "component", "vst", "vst3", "photoslibrary", "photolibrary", "aplibrary", "migratedphotolibrary",
-    "musiclibrary", "tvlibrary", "imovielibrary", "fcpbundle", "logicx", "band", "garageband", "theater", "sparsebundle", "backupdb", "pkg", "mpkg", "rtfd", "pages", "numbers", "key", "xcodeproj",
-    "xcworkspace", "playground", "xcarchive", "dsym", "appex", "xpc", "wdgt", "lrdata", "lrlibrary", "cocatalog", "utm", "pvm", "vmwarevm", "vbox", "dvdmedia", "scptd", "workflow", "action", "download", "sketch", "graffle", "scriv", "bdmv", "noindex",
+    "app",
+    "bundle",
+    "framework",
+    "plugin",
+    "kext",
+    "prefpane",
+    "saver",
+    "qlgenerator",
+    "mdimporter",
+    "component",
+    "vst",
+    "vst3",
+    "photoslibrary",
+    "photolibrary",
+    "aplibrary",
+    "migratedphotolibrary",
+    "musiclibrary",
+    "tvlibrary",
+    "imovielibrary",
+    "fcpbundle",
+    "logicx",
+    "band",
+    "garageband",
+    "theater",
+    "sparsebundle",
+    "backupdb",
+    "pkg",
+    "mpkg",
+    "rtfd",
+    "pages",
+    "numbers",
+    "key",
+    "xcodeproj",
+    "xcworkspace",
+    "playground",
+    "xcarchive",
+    "dsym",
+    "appex",
+    "xpc",
+    "wdgt",
+    "lrdata",
+    "lrlibrary",
+    "cocatalog",
+    "utm",
+    "pvm",
+    "vmwarevm",
+    "vbox",
+    "dvdmedia",
+    "scptd",
+    "workflow",
+    "action",
+    "download",
+    "sketch",
+    "graffle",
+    "scriv",
+    "bdmv",
+    "noindex",
 ];
 const INCOMPLETE: &[&str] = &["crdownload", "part", "partial", "download", "opdownload", "aria2", "!ut", "filepart", "bc!", "icloud"];
 const TEMPORARY: &[&str] = &["tmp", "temp", "swp", "swo", "lock", "lck", "pid"];
-const DATABASES: &[&str] = &["db", "sqlite", "sqlite3", "db3", "db-wal", "db-shm", "sqlite-wal", "sqlite-shm", "sqlite-journal", "db-journal", "mdb", "accdb", "realm", "fdb", "mdf", "ldf", "ibd", "myd", "myi", "kdbx", "pst", "ost"];
+const DATABASES: &[&str] = &[
+    "db",
+    "sqlite",
+    "sqlite3",
+    "db3",
+    "db-wal",
+    "db-shm",
+    "sqlite-wal",
+    "sqlite-shm",
+    "sqlite-journal",
+    "db-journal",
+    "mdb",
+    "accdb",
+    "realm",
+    "fdb",
+    "mdf",
+    "ldf",
+    "ibd",
+    "myd",
+    "myi",
+    "kdbx",
+    "pst",
+    "ost",
+];
 const VMS: &[&str] = &["vmdk", "vdi", "vhd", "vhdx", "qcow", "qcow2", "hdd", "nvram", "vmem", "vmss", "vmsn", "ova", "ovf"];
 const MARKERS: &[&str] = &[
-    "package.json", "cargo.toml", "pyproject.toml", "requirements.txt", "go.mod", "pom.xml", "build.gradle", "build.gradle.kts", "gemfile", "composer.json", "pubspec.yaml", "package.swift", "cmakelists.txt",
-    "makefile", "deno.json", "mix.exs", "setup.py", "podfile", "docker-compose.yml", "dockerfile",
+    "package.json",
+    "cargo.toml",
+    "pyproject.toml",
+    "requirements.txt",
+    "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "gemfile",
+    "composer.json",
+    "pubspec.yaml",
+    "package.swift",
+    "cmakelists.txt",
+    "makefile",
+    "deno.json",
+    "mix.exs",
+    "setup.py",
+    "podfile",
+    "docker-compose.yml",
+    "dockerfile",
 ];
-const DEV_DIRS: &[&str] = &["node_modules", ".venv", "venv", "target", ".cargo", ".idea", ".vscode", ".next", ".git", ".github", "build", "dist", "__pycache__", "deriveddata", ".gradle"];
-const RAW: &[&str] = &["cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "dng", "pef", "raw", "3fr", "iiq", "xmp", "aae", "lrcat", "lrcat-data", "lrprev", "cosessiondb", "thm", "dop", "pp3"];
+const DEV_DIRS: &[&str] =
+    &["node_modules", ".venv", "venv", "target", ".cargo", ".idea", ".vscode", ".next", ".git", ".github", "build", "dist", "__pycache__", "deriveddata", ".gradle"];
+const RAW: &[&str] = &[
+    "cr2",
+    "cr3",
+    "crw",
+    "nef",
+    "nrw",
+    "arw",
+    "srf",
+    "sr2",
+    "raf",
+    "orf",
+    "rw2",
+    "dng",
+    "pef",
+    "raw",
+    "3fr",
+    "iiq",
+    "xmp",
+    "aae",
+    "lrcat",
+    "lrcat-data",
+    "lrprev",
+    "cosessiondb",
+    "thm",
+    "dop",
+    "pp3",
+];
 
 /// Perfis integrados. As entradas do perfil padrão são apenas as proteções críticas, sempre ativas.
 pub fn builtin_profiles() -> Vec<Profile> {
     let e = |kind: &str, vals: &[&str]| vals.iter().map(|v| Exclusion { kind: kind.into(), value: v.to_string() }).collect::<Vec<_>>();
-    let p = |id: &str, name: &str, entries, cats: &[&str], ai| Profile { id: id.into(), name: name.into(), builtin: true, entries, protected_categories: cats.iter().map(|c| c.to_string()).collect(), ai_excluded: ai };
+    let p = |id: &str, name: &str, entries, cats: &[&str], ai| Profile {
+        id: id.into(),
+        name: name.into(),
+        builtin: true,
+        entries,
+        protected_categories: cats.iter().map(|c| c.to_string()).collect(),
+        ai_excluded: ai,
+    };
     vec![
         p("default", "Padrão", vec![], &[], false),
-        p("developer", "Programador", [e("folder", DEV_DIRS), e("extension", &["env", "pem", "key", "p12", "mobileprovision", "lock"]), e("pattern", &["Dockerfile*", "Makefile", "docker-compose*"])].concat(), &["projects.code"], false),
-        p("student", "Estudante", [e("pattern", &["*em curso*", "*wip*", "*rascunho*", "*draft*"]), e("folder", &["Faculdade", "Universidade", "University", "School", "Escola", "Tese", "Thesis"])].concat(), &[], false),
+        p(
+            "developer",
+            "Programador",
+            [e("folder", DEV_DIRS), e("extension", &["env", "pem", "key", "p12", "mobileprovision", "lock"]), e("pattern", &["Dockerfile*", "Makefile", "docker-compose*"])]
+                .concat(),
+            &["projects.code"],
+            false,
+        ),
+        p(
+            "student",
+            "Estudante",
+            [e("pattern", &["*em curso*", "*wip*", "*rascunho*", "*draft*"]), e("folder", &["Faculdade", "Universidade", "University", "School", "Escola", "Tese", "Thesis"])]
+                .concat(),
+            &[],
+            false,
+        ),
         p("photographer", "Fotógrafo", [e("extension", RAW), e("folder", &["Lightroom", "Capture One", "Captures", "RAW"])].concat(), &[], false),
-        p("professional", "Profissional", [e("pattern", &["*confidencial*", "*confidential*"]), e("regex", &[r"(?i)\bnda\b"]), e("folder", &["Clientes", "Clients", "Projetos", "Projects", "Contabilidade", "Accounting"]), e("extension", &["pfx", "p12", "pem"])].concat(), &["documents.contracts"], true),
+        p(
+            "professional",
+            "Profissional",
+            [
+                e("pattern", &["*confidencial*", "*confidential*"]),
+                e("regex", &[r"(?i)\bnda\b"]),
+                e("folder", &["Clientes", "Clients", "Projetos", "Projects", "Contabilidade", "Accounting"]),
+                e("extension", &["pfx", "p12", "pem"]),
+            ]
+            .concat(),
+            &["documents.contracts"],
+            true,
+        ),
     ]
 }
 
@@ -45,11 +200,14 @@ enum Matcher {
 
 /// Converte um padrão com `*` e `?` numa expressão ancorada.
 fn glob(p: &str) -> String {
-    let body: String = p.chars().map(|c| match c {
-        '*' => ".*".to_string(),
-        '?' => ".".to_string(),
-        c => regex::escape(&c.to_string()),
-    }).collect();
+    let body: String = p
+        .chars()
+        .map(|c| match c {
+            '*' => ".*".to_string(),
+            '?' => ".".to_string(),
+            c => regex::escape(&c.to_string()),
+        })
+        .collect();
     format!("(?i)^{body}$")
 }
 pub fn compile_regex(p: &str) -> Result<Regex> {
@@ -85,12 +243,27 @@ impl ExclusionSet {
         let name = names::fold(&path.file_name().unwrap_or_default().to_string_lossy());
         let full = names::fold(&path.to_string_lossy());
         let ext = names::extension(&name);
-        self.0.iter().find(|(m, _)| match m {
-            Matcher::Folder(f) => if f.starts_with('/') { Path::new(&full).starts_with(f) } else { is_dir && &name == f },
-            Matcher::File(f) => if f.starts_with('/') { &full == f } else { !is_dir && &name == f },
-            Matcher::Ext(e) => !is_dir && &ext == e,
-            Matcher::Re(r) => r.is_match(&path.file_name().unwrap_or_default().to_string_lossy()),
-        }).map(|(_, v)| v.as_str())
+        self.0
+            .iter()
+            .find(|(m, _)| match m {
+                Matcher::Folder(f) => {
+                    if f.starts_with('/') {
+                        Path::new(&full).starts_with(f)
+                    } else {
+                        is_dir && &name == f
+                    }
+                }
+                Matcher::File(f) => {
+                    if f.starts_with('/') {
+                        &full == f
+                    } else {
+                        !is_dir && &name == f
+                    }
+                }
+                Matcher::Ext(e) => !is_dir && &ext == e,
+                Matcher::Re(r) => r.is_match(&path.file_name().unwrap_or_default().to_string_lossy()),
+            })
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -126,7 +299,15 @@ fn is_project_root(dir: &Path) -> bool {
 
 impl Guard {
     pub fn new(platform: Arc<dyn Platform>, app_dirs: Vec<PathBuf>, profile: Profile, exclusions: &[Exclusion], nested: Vec<PathBuf>) -> Result<Self> {
-        Ok(Self { critical: platform.critical_dirs(), app_dirs, user: ExclusionSet::new(exclusions)?, profile: ExclusionSet::new(&profile.entries)?, profile_data: profile, nested, platform })
+        Ok(Self {
+            critical: platform.critical_dirs(),
+            app_dirs,
+            user: ExclusionSet::new(exclusions)?,
+            profile: ExclusionSet::new(&profile.entries)?,
+            profile_data: profile,
+            nested,
+            platform,
+        })
     }
 
     /// Valida uma raiz (localização ou destino) antes de a autorizar ou utilizar.
@@ -136,7 +317,11 @@ impl Guard {
             return Ok(());
         }
         let home = platform.home().and_then(|h| std::fs::canonicalize(h).ok());
-        let broad = root.parent().is_none() || root == Path::new("/Users") || root == Path::new("/Volumes") || root.parent() == Some(Path::new("/Volumes")) || home.as_deref().is_some_and(|h| h.starts_with(root));
+        let broad = root.parent().is_none()
+            || root == Path::new("/Users")
+            || root == Path::new("/Volumes")
+            || root.parent() == Some(Path::new("/Volumes"))
+            || home.as_deref().is_some_and(|h| h.starts_with(root));
         if broad {
             return Err(Reason::new("system"));
         }

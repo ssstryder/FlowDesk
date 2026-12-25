@@ -44,13 +44,25 @@ static NAME_RULES: LazyLock<Vec<NameRule>> = LazyLock::new(|| {
     // (categoria, rótulo, padrão sobre o nome normalizado com separadores convertidos em espaços, famílias, confiança)
     let r = |category, label, p: &str, families, confidence| NameRule { category, label, re: Regex::new(p).expect("padrão integrado"), families, confidence };
     vec![
-        r("images.screenshots", "screenshot", r"^(screenshot|screen shot|captura de ecra|captura de tela|screen recording|gravacao de ecra|cleanshot|simulator screenshot)\b", &["images", "videos"], 0.97),
+        r(
+            "images.screenshots",
+            "screenshot",
+            r"^(screenshot|screen shot|captura de ecra|captura de tela|screen recording|gravacao de ecra|cleanshot|simulator screenshot)\b",
+            &["images", "videos"],
+            0.97,
+        ),
         r("documents.finance.invoices", "fatura", r"\b(faturas?|facturas?|invoices?|fatura recibo|fr \d{2,}|ft \d{2,}|nota de credito|credit note)\b", DOCS, 0.93),
         r("documents.finance.receipts", "recibo", r"\b(recibos?|receipts?|comprovativos?|comprovantes?|talao)\b", DOCS, 0.92),
         r("documents.contracts", "contrato", r"\b(contratos?|contracts?|agreement|acordo|nda|minuta|adenda|procuracao)\b", DOCS, 0.9),
         r("documents.cv", "curriculum", r"\b(cv|curriculum|curriculo|resume|europass)\b", DOCS, 0.9),
         r("documents.finance", "extrato", r"\b(extratos?|bank statement|irs|iva|iban|orcamento|budget|payslip|vencimento|recibo de vencimento|payroll|mb way)\b", DOCS, 0.86),
-        r("documents.university", "faculdade", r"\b(faculdade|universidade|university|tese|thesis|dissertacao|sebenta|frequencia|exame|exam|homework|syllabus|assignment|aula|lecture|apontamentos|ficha de exercicios|trabalho de grupo)\b", DOCS, 0.86),
+        r(
+            "documents.university",
+            "faculdade",
+            r"\b(faculdade|universidade|university|tese|thesis|dissertacao|sebenta|frequencia|exame|exam|homework|syllabus|assignment|aula|lecture|apontamentos|ficha de exercicios|trabalho de grupo)\b",
+            DOCS,
+            0.86,
+        ),
         r("documents.work", "relatório", r"\b(relatorios?|reports?|ata|minutes|reuniao|meeting|proposta|proposal|briefing|brief|cliente|client)\b", &["documents"], 0.78),
         r("archives.backups", "backup", r"\b(backups?|copia de seguranca|bkp)\b", &["archives", "documents"], 0.88),
         r("images.photos", "fotografia", r"^(img|dsc|dscn|dscf|pxl|p\d{7}|gopr|mvimg|whatsapp image)[ _-]?\d", &["images"], 0.84),
@@ -60,14 +72,50 @@ static NAME_RULES: LazyLock<Vec<NameRule>> = LazyLock::new(|| {
 
 /// Palavras-chave de conteúdo: (categoria, termo sem acentos, peso).
 const KEYWORDS: &[(&str, &str, u32)] = &[
-    ("documents.finance.invoices", "fatura", 3), ("documents.finance.invoices", "invoice", 3), ("documents.finance.invoices", "nif", 1), ("documents.finance.invoices", "vat", 1),
-    ("documents.finance.invoices", "atcud", 4), ("documents.finance.invoices", "data de vencimento", 2), ("documents.finance.invoices", "due date", 2), ("documents.finance.invoices", "subtotal", 1), ("documents.finance.invoices", "iva", 1),
-    ("documents.finance.receipts", "recibo", 3), ("documents.finance.receipts", "receipt", 3), ("documents.finance.receipts", "valor recebido", 3), ("documents.finance.receipts", "payment received", 3),
-    ("documents.contracts", "clausula", 3), ("documents.contracts", "outorgante", 4), ("documents.contracts", "contrato", 2), ("documents.contracts", "hereinafter", 3), ("documents.contracts", "this agreement", 4), ("documents.contracts", "governing law", 3),
-    ("documents.cv", "experiencia profissional", 4), ("documents.cv", "work experience", 4), ("documents.cv", "formacao academica", 3), ("documents.cv", "curriculum vitae", 4), ("documents.cv", "skills", 1), ("documents.cv", "competencias", 1), ("documents.cv", "education", 1),
-    ("documents.university", "docente", 3), ("documents.university", "unidade curricular", 4), ("documents.university", "bibliografia", 2), ("documents.university", "licenciatura", 2), ("documents.university", "professor", 1), ("documents.university", "bibliography", 2), ("documents.university", "abstract", 1), ("documents.university", "university", 1),
-    ("documents.finance", "saldo", 2), ("documents.finance", "extrato", 3), ("documents.finance", "bank statement", 4), ("documents.finance", "account statement", 4), ("documents.finance", "iban", 1),
-    ("documents.work", "ordem de trabalhos", 4), ("documents.work", "agenda", 1), ("documents.work", "stakeholders", 3), ("documents.work", "objetivos do projeto", 3), ("documents.work", "deliverables", 3),
+    ("documents.finance.invoices", "fatura", 3),
+    ("documents.finance.invoices", "invoice", 3),
+    ("documents.finance.invoices", "nif", 1),
+    ("documents.finance.invoices", "vat", 1),
+    ("documents.finance.invoices", "atcud", 4),
+    ("documents.finance.invoices", "data de vencimento", 2),
+    ("documents.finance.invoices", "due date", 2),
+    ("documents.finance.invoices", "subtotal", 1),
+    ("documents.finance.invoices", "iva", 1),
+    ("documents.finance.receipts", "recibo", 3),
+    ("documents.finance.receipts", "receipt", 3),
+    ("documents.finance.receipts", "valor recebido", 3),
+    ("documents.finance.receipts", "payment received", 3),
+    ("documents.contracts", "clausula", 3),
+    ("documents.contracts", "outorgante", 4),
+    ("documents.contracts", "contrato", 2),
+    ("documents.contracts", "hereinafter", 3),
+    ("documents.contracts", "this agreement", 4),
+    ("documents.contracts", "governing law", 3),
+    ("documents.cv", "experiencia profissional", 4),
+    ("documents.cv", "work experience", 4),
+    ("documents.cv", "formacao academica", 3),
+    ("documents.cv", "curriculum vitae", 4),
+    ("documents.cv", "skills", 1),
+    ("documents.cv", "competencias", 1),
+    ("documents.cv", "education", 1),
+    ("documents.university", "docente", 3),
+    ("documents.university", "unidade curricular", 4),
+    ("documents.university", "bibliografia", 2),
+    ("documents.university", "licenciatura", 2),
+    ("documents.university", "professor", 1),
+    ("documents.university", "bibliography", 2),
+    ("documents.university", "abstract", 1),
+    ("documents.university", "university", 1),
+    ("documents.finance", "saldo", 2),
+    ("documents.finance", "extrato", 3),
+    ("documents.finance", "bank statement", 4),
+    ("documents.finance", "account statement", 4),
+    ("documents.finance", "iban", 1),
+    ("documents.work", "ordem de trabalhos", 4),
+    ("documents.work", "agenda", 1),
+    ("documents.work", "stakeholders", 3),
+    ("documents.work", "objetivos do projeto", 3),
+    ("documents.work", "deliverables", 3),
 ];
 
 /// Minúsculas, sem acentos e com separadores transformados em espaços.
@@ -154,7 +202,12 @@ impl Classifier {
             } else if c.category == "documents" {
                 let title = normalize(&["title", "subject"].iter().filter_map(|k| ex.meta.get(*k)).cloned().collect::<Vec<_>>().join(" "));
                 if let Some(r) = NAME_RULES.iter().find(|r| r.families.contains(&"documents") && r.re.is_match(&title)) {
-                    c = Classification { category: r.category.into(), confidence: (r.confidence - 0.05).min(0.88), source: "metadata", reason: Reason::with("document_meta", "term", r.label) };
+                    c = Classification {
+                        category: r.category.into(),
+                        confidence: (r.confidence - 0.05).min(0.88),
+                        source: "metadata",
+                        reason: Reason::with("document_meta", "term", r.label),
+                    };
                 } else if let Some(k) = by_keywords(&ex.text) {
                     c = k;
                 }

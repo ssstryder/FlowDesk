@@ -10,7 +10,9 @@ fn put(ty: &str, v: impl Serialize) {
 fn main() {
     let t = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(t.path()).unwrap();
-    let e = Engine::new(EngineConfig { data_dir: root.join("d"), log_dir: root.join("l"), dev_mode: true, platform: platform::current(), sink: Arc::new(NullSink), transport: None }).unwrap();
+    let e =
+        Engine::new(EngineConfig { data_dir: root.join("d"), log_dir: root.join("l"), dev_mode: true, platform: platform::current(), sink: Arc::new(NullSink), transport: None })
+            .unwrap();
     let wait = |id: String| {
         while e.tasks.active() > 0 {
             std::thread::sleep(Duration::from_millis(5));
@@ -26,7 +28,8 @@ fn main() {
     let d = e.add_destination(&out, "custom").unwrap();
     let r: RuleInput = serde_json::from_value(serde_json::json!({ "id": null, "name": "r", "description": "", "enabled": true, "locationIds": [l.id], "match": "all",
         "conditions": [{ "type": "group", "match": "any", "conditions": [{ "type": "condition", "field": "name", "op": "contains", "value": "notas" }] }],
-        "actions": [{ "type": "moveToFolder", "destinationId": d.id, "subfolder": "a" }, { "type": "groupByDate", "by": "year" }] })).unwrap();
+        "actions": [{ "type": "moveToFolder", "destinationId": d.id, "subfolder": "a" }, { "type": "groupByDate", "by": "year" }] }))
+    .unwrap();
     put("T.RuleTestResult", e.test_rule(r.clone()).unwrap());
     e.save_rule(r).unwrap();
     put("T.Rule[]", e.rules().unwrap());

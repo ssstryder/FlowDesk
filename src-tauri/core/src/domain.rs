@@ -63,7 +63,15 @@ pub struct WatchSettings {
 }
 impl Default for WatchSettings {
     fn default() -> Self {
-        Self { mode: "off".into(), interval_minutes: 60, times: vec!["18:00".into()], weekdays: (0..7).collect(), stability_secs: 10, max_files_per_run: 500, pause_on_battery: false }
+        Self {
+            mode: "off".into(),
+            interval_minutes: 60,
+            times: vec!["18:00".into()],
+            weekdays: (0..7).collect(),
+            stability_secs: 10,
+            max_files_per_run: 500,
+            pause_on_battery: false,
+        }
     }
 }
 
@@ -91,8 +99,16 @@ pub struct LocationSettings {
 impl Default for LocationSettings {
     fn default() -> Self {
         Self {
-            destination_mode: "internal".into(), central_destination_id: None, custom_destinations: vec![], scan_depth: 1, profile_id: "default".into(), date_grouping: None,
-            ai_allowed: true, notifications: true, exclusions: vec![], watch: WatchSettings::default(),
+            destination_mode: "internal".into(),
+            central_destination_id: None,
+            custom_destinations: vec![],
+            scan_depth: 1,
+            profile_id: "default".into(),
+            date_grouping: None,
+            ai_allowed: true,
+            notifications: true,
+            exclusions: vec![],
+            watch: WatchSettings::default(),
         }
     }
 }
@@ -187,8 +203,16 @@ pub struct FileFilter {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Condition {
-    Condition { field: String, op: String, value: String },
-    Group { #[serde(rename = "match")] match_mode: String, conditions: Vec<Condition> },
+    Condition {
+        field: String,
+        op: String,
+        value: String,
+    },
+    Group {
+        #[serde(rename = "match")]
+        match_mode: String,
+        conditions: Vec<Condition>,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]

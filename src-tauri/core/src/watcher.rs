@@ -124,20 +124,23 @@ impl Engine {
             Ok(x) => *self.watch.os.lock() = Some(x),
             Err(e) => tracing::error!(error = %e, "eventos do sistema indisponíveis; fica apenas a verificação periódica"),
         }
-        std::thread::Builder::new().name("fd-watcher".into()).spawn(move || {
-            let mut n = 0u64;
-            while let Some(e) = weak.upgrade() {
-                if e.watch.stop.load(SeqCst) {
-                    break;
+        std::thread::Builder::new()
+            .name("fd-watcher".into())
+            .spawn(move || {
+                let mut n = 0u64;
+                while let Some(e) = weak.upgrade() {
+                    if e.watch.stop.load(SeqCst) {
+                        break;
+                    }
+                    if let Err(x) = e.watch_tick(n) {
+                        tracing::warn!(code = %x.code, detail = %x.message, "ciclo de monitorização");
+                    }
+                    drop(e);
+                    n += 1;
+                    std::thread::sleep(Duration::from_secs(1));
                 }
-                if let Err(x) = e.watch_tick(n) {
-                    tracing::warn!(code = %x.code, detail = %x.message, "ciclo de monitorização");
-                }
-                drop(e);
-                n += 1;
-                std::thread::sleep(Duration::from_secs(1));
-            }
-        }).expect("criar thread");
+            })
+            .expect("criar thread");
     }
     pub fn stop_watcher(&self) {
         self.watch.stop.store(true, SeqCst);
@@ -164,7 +167,12 @@ impl Engine {
 
     fn sync_watches(&self) -> Result<()> {
         let paused = self.monitoring_paused();
-        let want: HashMap<String, (PathBuf, bool)> = self.locations()?.into_iter().filter(|l| !paused && l.enabled && l.status == "ok" && l.settings.watch.mode == "instant").map(|l| (l.id, (PathBuf::from(l.path), l.settings.scan_depth > 1))).collect();
+        let want: HashMap<String, (PathBuf, bool)> = self
+            .locations()?
+            .into_iter()
+            .filter(|l| !paused && l.enabled && l.status == "ok" && l.settings.watch.mode == "instant")
+            .map(|l| (l.id, (PathBuf::from(l.path), l.settings.scan_depth > 1)))
+            .collect();
         let mut have = self.watch.watched.lock();
         let mut os = self.watch.os.lock();
         have.retain(|id, w| {

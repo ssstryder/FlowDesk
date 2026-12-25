@@ -19,14 +19,19 @@ pub struct Extracted {
 /// Corre a análise numa thread própria: um ficheiro malformado pode falhar ou demorar sem afetar a aplicação.
 fn guarded<T: Send + 'static>(f: impl FnOnce() -> Option<T> + Send + 'static) -> Option<T> {
     let (tx, rx) = mpsc::channel();
-    std::thread::Builder::new().name("fd-extract".into()).stack_size(8 << 20).spawn(move || {
-        let _ = tx.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok().flatten());
-    }).ok()?;
+    std::thread::Builder::new()
+        .name("fd-extract".into())
+        .stack_size(8 << 20)
+        .spawn(move || {
+            let _ = tx.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok().flatten());
+        })
+        .ok()?;
     rx.recv_timeout(TIMEOUT).ok().flatten()
 }
 
 pub fn is_text(ext: &str) -> bool {
-    matches!(ext, "txt" | "md" | "markdown" | "csv" | "tsv" | "log" | "rst" | "tex" | "json" | "xml" | "html" | "htm" | "yaml" | "yml" | "toml") || super::categories::by_extension(ext).is_some_and(|(c, _)| c == "projects.code")
+    matches!(ext, "txt" | "md" | "markdown" | "csv" | "tsv" | "log" | "rst" | "tex" | "json" | "xml" | "html" | "htm" | "yaml" | "yml" | "toml")
+        || super::categories::by_extension(ext).is_some_and(|(c, _)| c == "projects.code")
 }
 
 pub fn read_text(path: &Path, limit: u64) -> Option<(String, bool)> {
@@ -122,8 +127,13 @@ fn exif(path: &Path) -> Option<Extracted> {
     let data = exif::Reader::new().read_from_container(&mut r).ok()?;
     let mut meta = BTreeMap::new();
     for (tag, label) in [
-        (exif::Tag::Make, "cameraMake"), (exif::Tag::Model, "camera"), (exif::Tag::DateTimeOriginal, "taken"), (exif::Tag::Software, "application"),
-        (exif::Tag::PixelXDimension, "width"), (exif::Tag::PixelYDimension, "height"), (exif::Tag::UserComment, "comment"),
+        (exif::Tag::Make, "cameraMake"),
+        (exif::Tag::Model, "camera"),
+        (exif::Tag::DateTimeOriginal, "taken"),
+        (exif::Tag::Software, "application"),
+        (exif::Tag::PixelXDimension, "width"),
+        (exif::Tag::PixelYDimension, "height"),
+        (exif::Tag::UserComment, "comment"),
     ] {
         if let Some(f) = data.get_field(tag, exif::In::PRIMARY) {
             meta.insert(label.into(), clip(f.display_value().to_string().trim_matches('"').trim(), 120));

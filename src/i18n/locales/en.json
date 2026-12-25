@@ -103,6 +103,7 @@
     "archive_unsafe": "The archive contains unsafe paths and wasn’t extracted.",
     "archive_corrupt": "The archive is damaged.",
     "archive_too_large": "The archive’s contents exceed the safety limit.",
+    "move_unconfirmed": "The file was moved but couldn’t be confirmed. Check the Recovery page.",
     "plan_expired": "This simulation has expired. Run it again.",
     "unsupported": "This operation isn’t supported.",
     "interrupted": "The operation was interrupted.",
@@ -149,6 +150,7 @@
     "no_permission": "No permission",
     "previously_undone": "You undid this move before",
     "destination_unavailable": "Destination unavailable",
+    "destination_protected": "Destination folder is protected or excluded",
     "flowdesk_data": "FlowDesk data"
   },
   "tasks": {
@@ -1426,7 +1428,11 @@
       "importTitle": "Import this configuration?",
       "imported": "Configuration imported",
       "profiles": "Profiles",
-      "withSettings": "The file also replaces your current settings.",
+      "withSettings": "The file also replaces your current settings, except the Gemini ones.",
+      "importSafe": "New rules and locations are added turned off, so you can review them first.",
+      "newLocations": "New locations",
+      "keptLocations": "Already there and left as they are",
+      "newDestinations": "Destinations you’ll need to choose again",
       "withoutSettings": "Your current settings aren’t changed.",
       "warnings": "File warnings",
       "reportPaths": "Include paths in exported reports",

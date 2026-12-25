@@ -40,7 +40,15 @@ fn to_csv(rows: Vec<Vec<String>>) -> Result<Vec<u8>> {
     w.into_inner().map_err(|e| AppError::new("io_error", e.to_string()))
 }
 fn op_csv(o: &Operation, paths: bool) -> Vec<String> {
-    let mut v = vec![o.created_at.clone(), o.original_name.clone(), o.final_name.clone(), o.size.to_string(), o.category_id.clone().unwrap_or_default(), o.state.clone(), o.error.as_ref().map(|e| e.code.clone()).unwrap_or_default()];
+    let mut v = vec![
+        o.created_at.clone(),
+        o.original_name.clone(),
+        o.final_name.clone(),
+        o.size.to_string(),
+        o.category_id.clone().unwrap_or_default(),
+        o.state.clone(),
+        o.error.as_ref().map(|e| e.code.clone()).unwrap_or_default(),
+    ];
     if paths {
         v.extend([o.source_path.clone(), o.dest_path.clone()]);
     }
@@ -68,11 +76,27 @@ impl Engine {
         let sum = |f: fn(&Session) -> i64| sessions.iter().map(f).sum::<i64>();
         let c = self.db.lock();
         const SCOPE: &str = "FROM file_operations o JOIN organization_sessions s ON s.id=o.session_id WHERE s.kind<>'undo' AND s.started_at>=?1 AND s.started_at<?2";
-        let categories = c.prepare(&format!("SELECT o.category_id,COUNT(*) {SCOPE} AND o.state IN ('completed','reverted') AND o.category_id IS NOT NULL GROUP BY 1 ORDER BY 2 DESC"))?.query_map([&from, &to], |r| Ok(CategoryCount { category_id: r.get(0)?, count: r.get(1)? }))?.collect::<rusqlite::Result<_>>()?;
+        let categories = c
+            .prepare(&format!("SELECT o.category_id,COUNT(*) {SCOPE} AND o.state IN ('completed','reverted') AND o.category_id IS NOT NULL GROUP BY 1 ORDER BY 2 DESC"))?
+            .query_map([&from, &to], |r| Ok(CategoryCount { category_id: r.get(0)?, count: r.get(1)? }))?
+            .collect::<rusqlite::Result<_>>()?;
         let r = Report {
-            id: new_id(), created_at: now(), session_ids: sessions.iter().map(|s| s.id.clone()).collect(), locations, analyzed: sum(|s| s.analyzed), moved: sum(|s| s.moved), skipped: sum(|s| s.skipped), errors: sum(|s| s.errors),
-            conflicts: c.query_row(&format!("SELECT COUNT(*) {SCOPE} AND o.renamed=1"), [&from, &to], |r| r.get(0))?, categories, duplicate_groups: c.query_row("SELECT COUNT(*) FROM duplicate_groups", [], |r| r.get(0))?,
-            ai_requests: c.query_row("SELECT COUNT(*) FROM ai_request_metadata WHERE at>=?1 AND at<?2", [&from, &to], |r| r.get(0))?, duration_ms: sum(|s| s.duration_ms), sessions, from, to,
+            id: new_id(),
+            created_at: now(),
+            session_ids: sessions.iter().map(|s| s.id.clone()).collect(),
+            locations,
+            analyzed: sum(|s| s.analyzed),
+            moved: sum(|s| s.moved),
+            skipped: sum(|s| s.skipped),
+            errors: sum(|s| s.errors),
+            conflicts: c.query_row(&format!("SELECT COUNT(*) {SCOPE} AND o.renamed=1"), [&from, &to], |r| r.get(0))?,
+            categories,
+            duplicate_groups: c.query_row("SELECT COUNT(*) FROM duplicate_groups", [], |r| r.get(0))?,
+            ai_requests: c.query_row("SELECT COUNT(*) FROM ai_request_metadata WHERE at>=?1 AND at<?2", [&from, &to], |r| r.get(0))?,
+            duration_ms: sum(|s| s.duration_ms),
+            sessions,
+            from,
+            to,
         };
         c.execute("INSERT INTO reports VALUES (?1,?2,?3)", params![r.id, r.created_at, serde_json::to_string(&r)?])?;
         drop(c);
@@ -98,14 +122,17 @@ impl Engine {
         match format {
             "json" => {
                 let mut v = serde_json::to_value(&r)?;
-                v["operations"] = ops.iter().map(|o| {
-                    let mut x = serde_json::to_value(o).unwrap_or_default();
-                    if !paths && let Some(m) = x.as_object_mut() {
-                        m.remove("sourcePath");
-                        m.remove("destPath");
-                    }
-                    x
-                }).collect();
+                v["operations"] = ops
+                    .iter()
+                    .map(|o| {
+                        let mut x = serde_json::to_value(o).unwrap_or_default();
+                        if !paths && let Some(m) = x.as_object_mut() {
+                            m.remove("sourcePath");
+                            m.remove("destPath");
+                        }
+                        x
+                    })
+                    .collect();
                 Ok(serde_json::to_vec_pretty(&v)?)
             }
             "csv" => {
@@ -133,9 +160,15 @@ impl Engine {
         let cat = |id: &str| cats.iter().find(|c| c.id == id).map_or(id.to_string(), |c| c.custom_name.clone().unwrap_or(if pt { c.name_pt.clone() } else { c.name_en.clone() }));
         let mut v = vec![(20.0, t("Relatório FlowDesk", "FlowDesk report")), (10.0, format!("{} – {}", &r.from[..10], &r.to[..10])), (10.0, String::new())];
         for (k, x) in [
-            (t("Localizações", "Locations"), r.locations.join(", ")), (t("Ficheiros analisados", "Files analysed"), r.analyzed.to_string()), (t("Ficheiros organizados", "Files organised"), r.moved.to_string()),
-            (t("Ficheiros ignorados", "Files skipped"), r.skipped.to_string()), (t("Conflitos resolvidos", "Conflicts resolved"), r.conflicts.to_string()), (t("Erros", "Errors"), r.errors.to_string()),
-            (t("Grupos de duplicados conhecidos", "Known duplicate groups"), r.duplicate_groups.to_string()), (t("Pedidos Gemini", "Gemini requests"), r.ai_requests.to_string()), (t("Duração", "Duration"), format!("{:.1} s", r.duration_ms as f64 / 1000.0)),
+            (t("Localizações", "Locations"), r.locations.join(", ")),
+            (t("Ficheiros analisados", "Files analysed"), r.analyzed.to_string()),
+            (t("Ficheiros organizados", "Files organised"), r.moved.to_string()),
+            (t("Ficheiros ignorados", "Files skipped"), r.skipped.to_string()),
+            (t("Conflitos resolvidos", "Conflicts resolved"), r.conflicts.to_string()),
+            (t("Erros", "Errors"), r.errors.to_string()),
+            (t("Grupos de duplicados conhecidos", "Known duplicate groups"), r.duplicate_groups.to_string()),
+            (t("Pedidos Gemini", "Gemini requests"), r.ai_requests.to_string()),
+            (t("Duração", "Duration"), format!("{:.1} s", r.duration_ms as f64 / 1000.0)),
         ] {
             v.push((11.0, format!("{k}: {x}")));
         }
@@ -143,7 +176,14 @@ impl Engine {
         v.extend(r.categories.iter().map(|c| (10.0, format!("{}: {}", cat(&c.category_id), c.count))));
         v.extend([(10.0, String::new()), (14.0, t("Ficheiros", "Files"))]);
         for o in ops.iter().take(2000) {
-            v.push((9.0, if paths { format!("{}  ->  {}", o.source_path, o.dest_path) } else { format!("{}  ->  {}", o.original_name, o.category_id.as_deref().map(cat).unwrap_or_default()) }));
+            v.push((
+                9.0,
+                if paths {
+                    format!("{}  ->  {}", o.source_path, o.dest_path)
+                } else {
+                    format!("{}  ->  {}", o.original_name, o.category_id.as_deref().map(cat).unwrap_or_default())
+                },
+            ));
         }
         if ops.len() > 2000 {
             v.push((9.0, format!("+{}", ops.len() - 2000)));
@@ -156,13 +196,17 @@ impl Engine {
 fn pdf(lines: &[(f32, String)]) -> Result<Vec<u8>> {
     use lopdf::content::{Content, Operation as Op};
     use lopdf::{Document, Object, Stream, StringFormat, dictionary};
-    let enc = |s: &str| s.chars().map(|c| match c {
-        '–' => 0x96,
-        '€' => 0x80,
-        '’' => 0x92,
-        c if (c as u32) < 256 => c as u32 as u8,
-        _ => b'?',
-    }).collect::<Vec<u8>>();
+    let enc = |s: &str| {
+        s.chars()
+            .map(|c| match c {
+                '–' => 0x96,
+                '€' => 0x80,
+                '’' => 0x92,
+                c if (c as u32) < 256 => c as u32 as u8,
+                _ => b'?',
+            })
+            .collect::<Vec<u8>>()
+    };
     let mut doc = Document::with_version("1.5");
     let pages_id = doc.new_object_id();
     let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => "WinAnsiEncoding" });
@@ -184,14 +228,23 @@ fn pdf(lines: &[(f32, String)]) -> Result<Vec<u8>> {
         let mut y = 790.0f32;
         while let Some((s, t)) = it.next_if(|(s, _)| y - s * 1.5 > 40.0) {
             y -= s * 1.5;
-            ops.extend([Op::new("BT", vec![]), Op::new("Tf", vec!["F1".into(), s.into()]), Op::new("Td", vec![50.into(), y.into()]), Op::new("Tj", vec![Object::String(enc(&t), StringFormat::Literal)]), Op::new("ET", vec![])]);
+            ops.extend([
+                Op::new("BT", vec![]),
+                Op::new("Tf", vec!["F1".into(), s.into()]),
+                Op::new("Td", vec![50.into(), y.into()]),
+                Op::new("Tj", vec![Object::String(enc(&t), StringFormat::Literal)]),
+                Op::new("ET", vec![]),
+            ]);
         }
         let data = Content { operations: ops }.encode().map_err(|e| AppError::new("internal", e))?;
         let content = doc.add_object(Stream::new(dictionary! {}, data));
         kids.push(doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id, "Contents" => content }).into());
     }
     let count = kids.len() as i64;
-    doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count, "Resources" => res, "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()] }));
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count, "Resources" => res, "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()] }),
+    );
     let cat = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
     doc.trailer.set("Root", cat);
     let mut out = vec![];

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
-import logo from "@/assets/logo.svg";
+import logo from "@/assets/logo.png";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useDashboard, useNotifications } from "@/hooks/queries";
 import { cn } from "@/lib/cn";
@@ -23,7 +23,7 @@ export function Sidebar({ mode }: { mode: "expanded" | "icons" }) {
       <div data-tauri-drag-region className="h-[44px] shrink-0" />
       {!compact && (
         <div data-tauri-drag-region className="flex items-center gap-2 px-4 pb-3">
-          <img src={logo} alt="" className="pointer-events-none size-6" />
+          <img src={logo} alt="" className="pointer-events-none size-7" />
           <span className="pointer-events-none text-md font-semibold tracking-tight">FlowDesk</span>
         </div>
       )}

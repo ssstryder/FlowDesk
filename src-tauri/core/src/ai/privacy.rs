@@ -29,10 +29,40 @@ pub fn redact(t: &str) -> String {
 pub fn allowed(e: &Engine, s: &Settings, loc: &LocationSettings, f: &Candidate) -> std::result::Result<(), Reason> {
     let ext = ext_of(f);
     let in_cat = |c: &String| f.local_category == *c || f.local_category.starts_with(&format!("{c}."));
-    let mapping_blocks = e.mapping(&ext).is_some_and(|m| !m.ai_allowed || m.protected);
-    let blocked = !s.ai.enabled || s.ai.privacy_level == 0 || !loc.ai_allowed || mapping_blocks || s.ai.excluded_extensions.contains(&ext) || s.ai.excluded_categories.iter().any(in_cat)
-        || e.profile(&loc.profile_id).is_ok_and(|p| p.ai_excluded);
+    // Na dúvida (erro a ler as permissões), não se envia.
+    let mapping_blocks = e.mappings().map_or(true, |m| m.get(&ext).is_some_and(|m| !m.ai_allowed || m.protected));
+    let blocked = !s.ai.enabled
+        || s.ai.privacy_level == 0
+        || !loc.ai_allowed
+        || mapping_blocks
+        || s.ai.excluded_extensions.contains(&ext)
+        || s.ai.excluded_categories.iter().any(in_cat)
+        || e.profile(&loc.profile_id).map_or(true, |p| p.ai_excluded);
     if blocked { Err(Reason::new("user_exclusion")) } else { Ok(()) }
+}
+
+/// Lê a imagem só se ainda for exatamente o ficheiro analisado, sem seguir ligações simbólicas.
+fn read_same(f: &Candidate) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut o = std::fs::OpenOptions::new();
+    o.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut o, rustix::fs::OFlags::NOFOLLOW.bits() as i32);
+    let h = o.open(&f.path).ok()?;
+    let m = h.metadata().ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if (m.dev(), m.ino()) != (f.identity.dev, f.identity.ino) {
+            return None;
+        }
+    }
+    if !m.is_file() || m.len() != f.size {
+        return None;
+    }
+    let mut b = Vec::new();
+    h.take(IMAGE_MAX).read_to_end(&mut b).ok()?;
+    Some(b)
 }
 
 /// Partes do pedido para um ficheiro. Nunca inclui caminhos.
@@ -63,7 +93,7 @@ pub fn parts(s: &Settings, id: &str, f: &Candidate) -> Vec<Value> {
             "heic" => Some("image/heic"),
             _ => None,
         };
-        if let (Some(m), Ok(b)) = (mime, std::fs::read(&f.path)) {
+        if let Some((m, b)) = mime.zip(read_same(f)) {
             out.push(json!({ "inlineData": { "mimeType": m, "data": base64::engine::general_purpose::STANDARD.encode(b) } }));
         }
     }

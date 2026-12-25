@@ -483,7 +483,7 @@ pub fn update_status(app: AppHandle) -> Result<Value> {
 
 #[tauri::command(async)]
 pub fn set_dev_mode(app: AppHandle, e: E, enabled: bool) -> Result<()> {
-    if e.tasks.active() > 0 {
+    if e.tasks.busy() {
         return Err(AppError::code("task_busy"));
     }
     shell::set_dev_flag(&app, enabled)?;

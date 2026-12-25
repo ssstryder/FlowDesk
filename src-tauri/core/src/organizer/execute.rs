@@ -18,10 +18,14 @@ pub(crate) struct OpHooks<'a> {
 impl Hooks for OpHooks<'_> {
     fn intent(&self, dest: &Path, temp: Option<&Path>) -> Result<()> {
         self.engine.db.tx(|t| {
-            t.execute(
+            // Sem registo não há movimento: um ficheiro nunca muda de sítio sem entrada no journal.
+            let n = t.execute(
                 "UPDATE file_operations SET state='moving',dest_path=?2,final_name=?3,temp_path=?4,updated_at=?5 WHERE id=?1",
                 params![self.op, dest.to_string_lossy(), dest.file_name().unwrap_or_default().to_string_lossy(), temp.map(|t| t.to_string_lossy()), now()],
             )?;
+            if n != 1 {
+                return Err(AppError::new("not_found", "registo da operação"));
+            }
             journal(t, self.op, "moving", None)
         })
     }
@@ -91,7 +95,18 @@ pub(crate) struct Totals {
 
 /// Cria a sessão, regista todas as intenções e executa. Usada pela organização e pelo undo.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn run_jobs(e: &Engine, session: &str, kind: &str, loc: Option<&Location>, name: &str, jobs: &[Job], analyzed: i64, skipped: i64, recheck: &dyn Fn(&Job) -> Result<()>, tick: &dyn Fn(usize) -> Result<()>) -> Result<Totals> {
+pub(crate) fn run_jobs(
+    e: &Engine,
+    session: &str,
+    kind: &str,
+    loc: Option<&Location>,
+    name: &str,
+    jobs: &[Job],
+    analyzed: i64,
+    skipped: i64,
+    recheck: &dyn Fn(&Job) -> Result<()>,
+    tick: &dyn Fn(usize) -> Result<()>,
+) -> Result<Totals> {
     let start = Instant::now();
     let version = e.rules_version()?;
     let config = serde_json::json!({ "organization": e.settings().organization, "location": loc.map(|l| &l.settings) }).to_string();
@@ -121,7 +136,15 @@ pub(crate) fn run_jobs(e: &Engine, session: &str, kind: &str, loc: Option<&Locat
             break;
         }
         let hooks = OpHooks { engine: e, op: id, category: j.category.as_deref() };
-        let req = MoveRequest { source_root: j.source_root.clone(), source: j.source.clone(), dest_root: j.dest_root.clone(), dest_dir: j.dest_dir.clone(), name: j.name.clone(), expected: j.identity, force_copy: false };
+        let req = MoveRequest {
+            source_root: j.source_root.clone(),
+            source: j.source.clone(),
+            dest_root: j.dest_root.clone(),
+            dest_dir: j.dest_dir.clone(),
+            name: j.name.clone(),
+            expected: j.identity,
+            force_copy: false,
+        };
         e.watch.suppress(&j.source);
         match recheck(j).and_then(|()| e.platform.move_file(&req, &hooks)) {
             Ok(out) => {
@@ -138,16 +161,29 @@ pub(crate) fn run_jobs(e: &Engine, session: &str, kind: &str, loc: Option<&Locat
             Err(x) => {
                 tracing::warn!(op = %id, code = %x.code, "operação não concluída");
                 // Destino concluído mas origem mantida: precisa de decisão do utilizador.
-                let both = j.source.symlink_metadata().is_ok() && e.db.lock().query_row("SELECT temp_path IS NOT NULL AND dest_path<>'' FROM file_operations WHERE id=?1", [id], |r| r.get::<_, bool>(0))? && dest_exists(e, id)?;
-                set_state(e, id, if both { "recoveryRequired" } else { "failed" }, Some(&x))?;
+                let both = j.source.symlink_metadata().is_ok()
+                    && e.db.lock().query_row("SELECT temp_path IS NOT NULL AND dest_path<>'' FROM file_operations WHERE id=?1", [id], |r| r.get::<_, bool>(0))?
+                    && dest_exists(e, id)?;
+                set_state(e, id, if both || x.is("move_unconfirmed") { "recoveryRequired" } else { "failed" }, Some(&x))?;
                 tot.errors += 1;
                 tot.failures.push((id.clone(), j.name.clone(), x));
             }
         }
     }
     if !tot.stopped.as_ref().is_some_and(|x| x.is("interrupted")) {
-        let state = if tot.stopped.is_some() { "cancelled" } else if tot.errors == 0 { "completed" } else if tot.moved == 0 { "failed" } else { "partial" };
-        e.db.lock().execute("UPDATE organization_sessions SET state=?2,finished_at=?3,moved=?4,errors=?5,duration_ms=?6 WHERE id=?1", params![session, state, now(), tot.moved, tot.errors, start.elapsed().as_millis() as i64])?;
+        let state = if tot.stopped.is_some() {
+            "cancelled"
+        } else if tot.errors == 0 {
+            "completed"
+        } else if tot.moved == 0 {
+            "failed"
+        } else {
+            "partial"
+        };
+        e.db.lock().execute(
+            "UPDATE organization_sessions SET state=?2,finished_at=?3,moved=?4,errors=?5,duration_ms=?6 WHERE id=?1",
+            params![session, state, now(), tot.moved, tot.errors, start.elapsed().as_millis() as i64],
+        )?;
     }
     for x in ["sessions", "files", "locations", "recovery"] {
         e.changed(x);
@@ -168,6 +204,15 @@ fn recheck(e: &Engine, l: &Location, guard: &Guard, dest_ok: &dyn Fn(&Path) -> b
         return Err(AppError::new("file_changed", "o ficheiro mudou desde a análise"));
     }
     if let Some(r) = guard.check_file(&j.source, &m) {
+        return Err(AppError::new("location_protected", r.code));
+    }
+    // As pastas acima do ficheiro e as do destino também podem ter passado a estar protegidas.
+    for d in j.source.ancestors().skip(1).take_while(|d| *d != j.source_root) {
+        if let Some(r) = guard.check_dir(d, &e.platform.metadata(d)?).filter(|r| r.code != "profile" || !e.is_managed(d)) {
+            return Err(AppError::new("location_protected", r.code));
+        }
+    }
+    if let Some(r) = e.dest_blocked(guard, &j.dest_root, &j.dest_dir) {
         return Err(AppError::new("location_protected", r.code));
     }
     if e.platform.in_use(&j.source) == Some(true) {
@@ -193,7 +238,9 @@ pub(super) fn run_plan(c: &TaskCtx, l: &Location, p: &StoredPlan, kind: &str) ->
     let sum = &p.plan.summary;
     let t = run_jobs(e, &session, kind, Some(l), &l.name, &jobs, sum.total as i64, (sum.total - sum.to_move) as i64, &|j| recheck(e, l, &guard, &dest_ok, j), &|i| {
         c.progress(i as u64);
-        c.checkpoint()
+        c.checkpoint()?;
+        // Regras, exclusões, perfis ou extensões alterados depois da análise invalidam o que falta do plano.
+        if e.fingerprint(&l.id)? == p.fingerprint { Ok(()) } else { Err(AppError::code("plan_expired")) }
     })?;
     for _ in 0..t.errors {
         c.add_error();

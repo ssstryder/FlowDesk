@@ -92,7 +92,8 @@ impl Engine {
         take(&format!("SELECT {} FROM file_index WHERE name LIKE ?1 ESCAPE '\\' LIMIT ?2", file_cols()), like(query.trim()), 0.5)?;
         if files.len() < 5 && q.chars().count() >= 3 {
             let mut st = c.prepare_cached("SELECT id,name FROM file_index LIMIT 100000")?;
-            let mut best: Vec<(f64, i64)> = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?.filter_map(|r| r.ok()).filter_map(|(i, n)| score(&q, &n).map(|s| (s, i))).collect();
+            let mut best: Vec<(f64, i64)> =
+                st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?.filter_map(|r| r.ok()).filter_map(|(i, n)| score(&q, &n).map(|s| (s, i))).collect();
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
             for (s, id) in best.into_iter().take(limit) {
                 if seen.insert(id) {
@@ -101,7 +102,9 @@ impl Engine {
             }
         }
         hits.extend(files.into_iter().map(|(s, f)| (s, json!({ "type": "file", "file": f, "score": s }))));
-        let mut st = c.prepare_cached("SELECT id,original_name,dest_path FROM file_operations WHERE original_name LIKE ?1 ESCAPE '\\' AND state='completed' ORDER BY updated_at DESC LIMIT 5")?;
+        let mut st = c.prepare_cached(
+            "SELECT id,original_name,dest_path FROM file_operations WHERE original_name LIKE ?1 ESCAPE '\\' AND state='completed' ORDER BY updated_at DESC LIMIT 5",
+        )?;
         for r in st.query_map([like(query.trim())], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))? {
             let (id, title, sub) = r?;
             hits.push((0.4, json!({ "type": "operation", "id": id, "title": title, "subtitle": sub, "route": "/history", "score": 0.4 })));

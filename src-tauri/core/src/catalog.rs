@@ -15,8 +15,18 @@ fn js<T: serde::de::DeserializeOwned>(r: &Row, i: usize) -> rusqlite::Result<T> 
 }
 fn rule_row(r: &Row) -> rusqlite::Result<Rule> {
     Ok(Rule {
-        id: r.get(0)?, name: r.get(1)?, description: r.get(2)?, enabled: r.get(3)?, priority: r.get(4)?, location_ids: js(r, 5)?, match_mode: r.get(6)?, conditions: js(r, 7)?, actions: js(r, 8)?,
-        created_at: r.get(9)?, last_run_at: r.get(10)?, affected_count: r.get(11)?,
+        id: r.get(0)?,
+        name: r.get(1)?,
+        description: r.get(2)?,
+        enabled: r.get(3)?,
+        priority: r.get(4)?,
+        location_ids: js(r, 5)?,
+        match_mode: r.get(6)?,
+        conditions: js(r, 7)?,
+        actions: js(r, 8)?,
+        created_at: r.get(9)?,
+        last_run_at: r.get(10)?,
+        affected_count: r.get(11)?,
     })
 }
 const RULE_COLS: &str = "id,name,description,enabled,priority,location_ids,match_mode,conditions,actions,created_at,last_run_at,affected_count";
@@ -27,7 +37,10 @@ impl Engine {
         self.db.tx(|t| {
             for (i, (id, pt, en, icon, color)) in categories::BUILTIN.iter().enumerate() {
                 let parent = id.rsplit_once('.').map(|(p, _)| p);
-                t.execute("INSERT INTO categories(id,parent_id,name_pt,name_en,icon,color,builtin,sort) VALUES (?1,?2,?3,?4,?5,?6,1,?7) ON CONFLICT(id) DO NOTHING", params![id, parent, pt, en, icon, color, i as i64])?;
+                t.execute(
+                    "INSERT INTO categories(id,parent_id,name_pt,name_en,icon,color,builtin,sort) VALUES (?1,?2,?3,?4,?5,?6,1,?7) ON CONFLICT(id) DO NOTHING",
+                    params![id, parent, pt, en, icon, color, i as i64],
+                )?;
             }
             Ok(())
         })
@@ -37,7 +50,22 @@ impl Engine {
     pub fn categories(&self) -> Result<Vec<Category>> {
         let c = self.db.lock();
         let mut q = c.prepare_cached(CAT_SQL)?;
-        let v = q.query_map([], |r| Ok(Category { id: r.get(0)?, parent_id: r.get(1)?, name_pt: r.get(2)?, name_en: r.get(3)?, custom_name: r.get(4)?, icon: r.get(5)?, color: r.get(6)?, builtin: r.get(7)?, file_count: r.get(8)?, total_size: r.get(9)? }))?.collect::<rusqlite::Result<_>>()?;
+        let v = q
+            .query_map([], |r| {
+                Ok(Category {
+                    id: r.get(0)?,
+                    parent_id: r.get(1)?,
+                    name_pt: r.get(2)?,
+                    name_en: r.get(3)?,
+                    custom_name: r.get(4)?,
+                    icon: r.get(5)?,
+                    color: r.get(6)?,
+                    builtin: r.get(7)?,
+                    file_count: r.get(8)?,
+                    total_size: r.get(9)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(v)
     }
     fn category_exists(&self, id: &str) -> Result<()> {
@@ -61,7 +89,11 @@ impl Engine {
             return err("not_found", "categoria superior");
         }
         // Impede categorias equivalentes no mesmo nível ("Musica" e "Música").
-        if all.iter().any(|c| Some(c.id.as_str()) != me && c.parent_id == parent && [Some(&c.name_pt), Some(&c.name_en), c.custom_name.as_ref()].into_iter().flatten().any(|n| names::fold_loose(n) == key)) {
+        if all.iter().any(|c| {
+            Some(c.id.as_str()) != me
+                && c.parent_id == parent
+                && [Some(&c.name_pt), Some(&c.name_en), c.custom_name.as_ref()].into_iter().flatten().any(|n| names::fold_loose(n) == key)
+        }) {
             return err("invalid_input", "já existe uma categoria semelhante");
         }
         let id = match me {
@@ -79,7 +111,10 @@ impl Engine {
                 }
                 let leaf = format!("c{}", &new_id()[..8]);
                 let id = parent.as_ref().map_or(leaf.clone(), |p| format!("{p}.{leaf}"));
-                self.db.lock().execute("INSERT INTO categories(id,parent_id,name_pt,name_en,custom_name,icon,color) VALUES (?1,?2,?3,?3,?3,?4,?5)", params![id, parent, name, i.icon, i.color])?;
+                self.db.lock().execute(
+                    "INSERT INTO categories(id,parent_id,name_pt,name_en,custom_name,icon,color) VALUES (?1,?2,?3,?3,?3,?4,?5)",
+                    params![id, parent, name, i.icon, i.color],
+                )?;
                 id
             }
         };
@@ -92,7 +127,10 @@ impl Engine {
             // Uma categoria integrada não se elimina: volta ao nome original.
             self.db.lock().execute("UPDATE categories SET custom_name=NULL WHERE id=?1", [id])?;
         } else {
-            let used = self.rules()?.iter().any(|r| r.actions.iter().any(|a| matches!(a, Action::MoveToCategory { category_id } | Action::AssignCategory { category_id } if category_id == id)));
+            let used = self
+                .rules()?
+                .iter()
+                .any(|r| r.actions.iter().any(|a| matches!(a, Action::MoveToCategory { category_id } | Action::AssignCategory { category_id } if category_id == id)));
             let children = self.categories()?.iter().any(|x| x.parent_id.as_deref() == Some(id));
             if used || children {
                 return err("invalid_input", "categoria usada por regras ou subcategorias");
@@ -113,11 +151,10 @@ impl Engine {
     pub(crate) fn mappings(&self) -> Result<HashMap<String, ExtMapping>> {
         let c = self.db.lock();
         let mut q = c.prepare_cached("SELECT extension,category_id,ignored,protected,local_content,ai_allowed FROM extension_mappings")?;
-        let v = q.query_map([], |r| Ok((r.get(0)?, ExtMapping { category: r.get(1)?, ignored: r.get(2)?, protected: r.get(3)?, local_content: r.get(4)?, ai_allowed: r.get(5)? })))?.collect::<rusqlite::Result<_>>()?;
+        let v = q
+            .query_map([], |r| Ok((r.get(0)?, ExtMapping { category: r.get(1)?, ignored: r.get(2)?, protected: r.get(3)?, local_content: r.get(4)?, ai_allowed: r.get(5)? })))?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(v)
-    }
-    pub(crate) fn mapping(&self, ext: &str) -> Option<ExtMapping> {
-        self.mappings().ok()?.remove(ext)
     }
     pub(crate) fn classifier(&self) -> Result<Classifier> {
         // Só um mapeamento que altere a categoria deve sobrepor-se aos padrões de nome.
@@ -145,16 +182,28 @@ impl Engine {
                 Condition::Condition { field, value, .. } => field == "extension" && value.trim_start_matches('.').eq_ignore_ascii_case(ext),
             }
         }
-        let mut v: Vec<_> = exts.into_iter().map(|e| {
-            let default = categories::by_extension(&e).map_or(categories::UNKNOWN, |(c, _)| c).to_string();
-            let m = maps.get(&e);
-            let (file_count, total_size) = counts.get(&e).copied().unwrap_or_default();
-            ExtensionInfo {
-                mime: categories::mime(&e), category_id: m.map_or(default.clone(), |m| m.category.clone()), default_category_id: default, overridden: m.is_some(), ignored: m.is_some_and(|m| m.ignored),
-                protected: m.is_some_and(|m| m.protected), local_content: m.is_none_or(|m| m.local_content), ai_allowed: m.is_none_or(|m| m.ai_allowed), file_count, total_size,
-                rule_count: all_rules.iter().filter(|r| r.conditions.iter().any(|c| uses(c, &e))).count(), extension: e,
-            }
-        }).collect();
+        let mut v: Vec<_> = exts
+            .into_iter()
+            .map(|e| {
+                let default = categories::by_extension(&e).map_or(categories::UNKNOWN, |(c, _)| c).to_string();
+                let m = maps.get(&e);
+                let (file_count, total_size) = counts.get(&e).copied().unwrap_or_default();
+                ExtensionInfo {
+                    mime: categories::mime(&e),
+                    category_id: m.map_or(default.clone(), |m| m.category.clone()),
+                    default_category_id: default,
+                    overridden: m.is_some(),
+                    ignored: m.is_some_and(|m| m.ignored),
+                    protected: m.is_some_and(|m| m.protected),
+                    local_content: m.is_none_or(|m| m.local_content),
+                    ai_allowed: m.is_none_or(|m| m.ai_allowed),
+                    file_count,
+                    total_size,
+                    rule_count: all_rules.iter().filter(|r| r.conditions.iter().any(|c| uses(c, &e))).count(),
+                    extension: e,
+                }
+            })
+            .collect();
         v.sort_by(|a, b| b.file_count.cmp(&a.file_count).then_with(|| a.extension.cmp(&b.extension)));
         Ok(v)
     }
@@ -164,7 +213,9 @@ impl Engine {
             return err("invalid_input", "extensão");
         }
         self.category_exists(&i.category_id)?;
-        self.db.lock().execute("INSERT OR REPLACE INTO extension_mappings VALUES (?1,?2,?3,?4,?5,?6)", params![ext, i.category_id, i.ignored, i.protected, i.local_content, i.ai_allowed])?;
+        self.db
+            .lock()
+            .execute("INSERT OR REPLACE INTO extension_mappings VALUES (?1,?2,?3,?4,?5,?6)", params![ext, i.category_id, i.ignored, i.protected, i.local_content, i.ai_allowed])?;
         self.changed("categories");
         Ok(())
     }
@@ -211,7 +262,10 @@ impl Engine {
         let (loc, cond, act) = (serde_json::to_string(&i.location_ids)?, serde_json::to_string(&i.conditions)?, serde_json::to_string(&i.actions)?);
         let id = match &i.id {
             Some(id) => {
-                let n = self.db.lock().execute("UPDATE rules SET name=?2,description=?3,enabled=?4,location_ids=?5,match_mode=?6,conditions=?7,actions=?8 WHERE id=?1", params![id, i.name.trim(), i.description, i.enabled, loc, i.match_mode, cond, act])?;
+                let n = self.db.lock().execute(
+                    "UPDATE rules SET name=?2,description=?3,enabled=?4,location_ids=?5,match_mode=?6,conditions=?7,actions=?8 WHERE id=?1",
+                    params![id, i.name.trim(), i.description, i.enabled, loc, i.match_mode, cond, act],
+                )?;
                 if n == 0 {
                     return Err(AppError::code("not_found"));
                 }
@@ -229,7 +283,16 @@ impl Engine {
     pub fn duplicate_rule(&self, id: &str) -> Result<Rule> {
         let r = self.rules()?.into_iter().find(|r| r.id == id).ok_or_else(|| AppError::code("not_found"))?;
         let suffix = if self.portuguese() { "cópia" } else { "copy" };
-        self.save_rule(RuleInput { id: None, name: format!("{} ({suffix})", r.name), description: r.description, enabled: false, location_ids: r.location_ids, match_mode: r.match_mode, conditions: r.conditions, actions: r.actions })
+        self.save_rule(RuleInput {
+            id: None,
+            name: format!("{} ({suffix})", r.name),
+            description: r.description,
+            enabled: false,
+            location_ids: r.location_ids,
+            match_mode: r.match_mode,
+            conditions: r.conditions,
+            actions: r.actions,
+        })
     }
     pub fn delete_rule(&self, id: &str) -> Result<()> {
         self.db.lock().execute("DELETE FROM rules WHERE id=?1", [id])?;
@@ -252,7 +315,20 @@ impl Engine {
         let time = |s: Option<String>| s.and_then(|s| chrono::DateTime::parse_from_rfc3339(&s).ok()).map(|d| d.to_utc());
         let rows = q.query_map([], |r| {
             let ext: String = r.get(6)?;
-            Ok((r.get::<_, String>(7)?, rules::Facts { name: r.get(0)?, path: r.get(1)?, size: r.get::<_, i64>(2)? as u64, created: time(r.get(3)?), modified: time(r.get(4)?), category: r.get(5)?, confidence: None, mime: categories::mime(&ext), metadata: Default::default() }))
+            Ok((
+                r.get::<_, String>(7)?,
+                rules::Facts {
+                    name: r.get(0)?,
+                    path: r.get(1)?,
+                    size: r.get::<_, i64>(2)? as u64,
+                    created: time(r.get(3)?),
+                    modified: time(r.get(4)?),
+                    category: r.get(5)?,
+                    confidence: None,
+                    mime: categories::mime(&ext),
+                    metadata: Default::default(),
+                },
+            ))
         })?;
         let mut v = vec![];
         for r in rows {
@@ -283,7 +359,12 @@ impl Engine {
                 let share_loc = ra.location_ids.is_empty() || rb.location_ids.is_empty() || ra.location_ids.iter().any(|l| rb.location_ids.contains(l));
                 let common: Vec<_> = hits[a].intersection(&hits[b]).collect();
                 if share_loc && ra.actions != rb.actions && !common.is_empty() {
-                    out.push(RuleConflict { rule_a: ra.id.clone(), rule_b: rb.id.clone(), file_count: common.len(), sample: common.iter().take(5).map(|i| facts[**i].name.clone()).collect() });
+                    out.push(RuleConflict {
+                        rule_a: ra.id.clone(),
+                        rule_b: rb.id.clone(),
+                        file_count: common.len(),
+                        sample: common.iter().take(5).map(|i| facts[**i].name.clone()).collect(),
+                    });
                 }
             }
         }
@@ -329,11 +410,19 @@ impl Engine {
     // ---- localizações ----
     pub fn standard_locations(&self) -> Result<Vec<StandardLocation>> {
         let added = self.location_paths()?;
-        Ok(["desktop", "downloads", "documents", "pictures", "movies"].iter().filter_map(|k| {
-            let p = self.platform.special_dir(k)?;
-            let real = std::fs::canonicalize(&p).ok();
-            Some(StandardLocation { kind: k.to_string(), exists: real.is_some(), added: real.as_ref().is_some_and(|r| added.iter().any(|(_, a)| a == r)), path: real.unwrap_or(p).to_string_lossy().into() })
-        }).collect())
+        Ok(["desktop", "downloads", "documents", "pictures", "movies"]
+            .iter()
+            .filter_map(|k| {
+                let p = self.platform.special_dir(k)?;
+                let real = std::fs::canonicalize(&p).ok();
+                Some(StandardLocation {
+                    kind: k.to_string(),
+                    exists: real.is_some(),
+                    added: real.as_ref().is_some_and(|r| added.iter().any(|(_, a)| a == r)),
+                    path: real.unwrap_or(p).to_string_lossy().into(),
+                })
+            })
+            .collect())
     }
     pub(crate) fn location_paths(&self) -> Result<Vec<(String, PathBuf)>> {
         let c = self.db.lock();
@@ -347,19 +436,36 @@ impl Engine {
             let mut q = c.prepare_cached("SELECT l.id,l.name,l.path,l.icon,l.kind,l.enabled,l.favorite,l.file_count,l.total_size,l.last_scan_at,l.last_organized_at,s.value FROM locations l JOIN location_settings s ON s.location_id=l.id ORDER BY l.created_at,l.id")?;
             q.query_map([], |r| {
                 Ok(Location {
-                    id: r.get(0)?, name: r.get(1)?, path: r.get(2)?, icon: r.get(3)?, kind: r.get(4)?, enabled: r.get(5)?, favorite: r.get(6)?, status: "ok".into(), status_detail: None, file_count: r.get(7)?,
-                    total_size: r.get(8)?, last_scan_at: r.get(9)?, last_organized_at: r.get(10)?, next_run_at: None, overlaps: vec![], settings: js(r, 11)?,
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    path: r.get(2)?,
+                    icon: r.get(3)?,
+                    kind: r.get(4)?,
+                    enabled: r.get(5)?,
+                    favorite: r.get(6)?,
+                    status: "ok".into(),
+                    status_detail: None,
+                    file_count: r.get(7)?,
+                    total_size: r.get(8)?,
+                    last_scan_at: r.get(9)?,
+                    last_organized_at: r.get(10)?,
+                    next_run_at: None,
+                    overlaps: vec![],
+                    settings: js(r, 11)?,
                 })
-            })?.collect::<rusqlite::Result<_>>()?
+            })?
+            .collect::<rusqlite::Result<_>>()?
         };
         let paths: Vec<_> = rows.iter().map(|l| (l.id.clone(), PathBuf::from(&l.path))).collect();
-        rows.into_iter().map(|mut l| {
-            let p = Path::new(&l.path);
-            (l.status, l.status_detail) = self.root_status(p);
-            l.overlaps = paths.iter().filter(|(id, o)| *id != l.id && paths::overlaps(o, p)).map(|(id, _)| id.clone()).collect();
-            l.next_run_at = crate::watcher::next_run(self, &l)?;
-            Ok(l)
-        }).collect()
+        rows.into_iter()
+            .map(|mut l| {
+                let p = Path::new(&l.path);
+                (l.status, l.status_detail) = self.root_status(p);
+                l.overlaps = paths.iter().filter(|(id, o)| *id != l.id && paths::overlaps(o, p)).map(|(id, _)| id.clone()).collect();
+                l.next_run_at = crate::watcher::next_run(self, &l)?;
+                Ok(l)
+            })
+            .collect()
     }
     pub fn location(&self, id: &str) -> Result<Location> {
         self.locations()?.into_iter().find(|l| l.id == id).ok_or_else(|| AppError::new("not_found", "localização"))
@@ -393,8 +499,14 @@ impl Engine {
         if self.location_paths()?.iter().any(|(_, p)| *p == real) {
             return Err(AppError::code("location_exists"));
         }
-        let kind = if kind != "custom" { kind.to_string() } else {
-            ["desktop", "downloads", "documents", "pictures", "movies"].iter().find(|k| self.platform.special_dir(k).and_then(|p| std::fs::canonicalize(p).ok()).as_ref() == Some(&real)).unwrap_or(&"custom").to_string()
+        let kind = if kind != "custom" {
+            kind.to_string()
+        } else {
+            ["desktop", "downloads", "documents", "pictures", "movies"]
+                .iter()
+                .find(|k| self.platform.special_dir(k).and_then(|p| std::fs::canonicalize(p).ok()).as_ref() == Some(&real))
+                .unwrap_or(&"custom")
+                .to_string()
         };
         let pt = self.portuguese();
         let (name, icon) = match kind.as_str() {
@@ -427,7 +539,10 @@ impl Engine {
             return err("invalid_input", "nome ou ícone");
         }
         self.db.tx(|t| {
-            t.execute("UPDATE locations SET name=COALESCE(?2,name),icon=COALESCE(?3,icon),enabled=COALESCE(?4,enabled),favorite=COALESCE(?5,favorite) WHERE id=?1", params![id, p.name, p.icon, p.enabled, p.favorite])?;
+            t.execute(
+                "UPDATE locations SET name=COALESCE(?2,name),icon=COALESCE(?3,icon),enabled=COALESCE(?4,enabled),favorite=COALESCE(?5,favorite) WHERE id=?1",
+                params![id, p.name, p.icon, p.enabled, p.favorite],
+            )?;
             if let Some(s) = &p.settings {
                 t.execute("UPDATE location_settings SET value=?2 WHERE location_id=?1", params![id, serde_json::to_string(s)?])?;
                 // Um horário novo conta a partir de agora: não recupera execuções passadas.
@@ -457,8 +572,12 @@ impl Engine {
         self.profile(&s.profile_id)?;
         ExclusionSet::new(&s.exclusions)?;
         let w = &s.watch;
-        let ok = ["off", "manual", "instant", "interval", "daily", "custom"].contains(&w.mode.as_str()) && (1..=10_080).contains(&w.interval_minutes) && (2..=3600).contains(&w.stability_secs) && w.max_files_per_run > 0
-            && w.weekdays.iter().all(|d| *d < 7) && w.times.iter().all(|t| crate::config::valid_time(t));
+        let ok = ["off", "manual", "instant", "interval", "daily", "custom"].contains(&w.mode.as_str())
+            && (1..=10_080).contains(&w.interval_minutes)
+            && (2..=3600).contains(&w.stability_secs)
+            && w.max_files_per_run > 0
+            && w.weekdays.iter().all(|d| *d < 7)
+            && w.times.iter().all(|t| crate::config::valid_time(t));
         let needs_time = ["daily", "custom"].contains(&w.mode.as_str()) && w.times.is_empty();
         if ok && !needs_time { Ok(()) } else { err("invalid_input", "configuração de monitorização") }
     }
@@ -490,10 +609,12 @@ impl Engine {
     pub fn destinations(&self) -> Result<Vec<Destination>> {
         let c = self.db.lock();
         let mut q = c.prepare_cached("SELECT id,path,label,kind FROM authorized_destinations ORDER BY created_at")?;
-        let v = q.query_map([], |r| {
-            let path: String = r.get(1)?;
-            Ok(Destination { id: r.get(0)?, exists: Path::new(&path).is_dir(), path, label: r.get(2)?, kind: r.get(3)? })
-        })?.collect::<rusqlite::Result<_>>()?;
+        let v = q
+            .query_map([], |r| {
+                let path: String = r.get(1)?;
+                Ok(Destination { id: r.get(0)?, exists: Path::new(&path).is_dir(), path, label: r.get(2)?, kind: r.get(3)? })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(v)
     }
     pub fn destination(&self, id: &str) -> Result<Destination> {
@@ -518,8 +639,10 @@ impl Engine {
         self.add_destination(&self.platform.special_dir(kind).ok_or_else(|| AppError::code("unsupported"))?, kind)
     }
     pub fn remove_destination(&self, id: &str) -> Result<()> {
-        let used = self.locations()?.iter().any(|l| (l.settings.destination_mode == "central" && l.settings.central_destination_id.as_deref() == Some(id)) || l.settings.custom_destinations.iter().any(|d| d.destination_id == id))
-            || self.rules()?.iter().any(|r| r.actions.iter().any(|a| matches!(a, Action::MoveToFolder { destination_id, .. } if destination_id == id)));
+        let used = self.locations()?.iter().any(|l| {
+            (l.settings.destination_mode == "central" && l.settings.central_destination_id.as_deref() == Some(id))
+                || l.settings.custom_destinations.iter().any(|d| d.destination_id == id)
+        }) || self.rules()?.iter().any(|r| r.actions.iter().any(|a| matches!(a, Action::MoveToFolder { destination_id, .. } if destination_id == id)));
         if used {
             return err("invalid_input", "destino em uso");
         }
@@ -563,5 +686,18 @@ impl Engine {
 }
 
 pub(crate) fn as_rule(i: RuleInput) -> Rule {
-    Rule { id: i.id.unwrap_or_default(), name: i.name, description: i.description, enabled: true, priority: 0, location_ids: i.location_ids, match_mode: i.match_mode, conditions: i.conditions, actions: i.actions, created_at: String::new(), last_run_at: None, affected_count: 0 }
+    Rule {
+        id: i.id.unwrap_or_default(),
+        name: i.name,
+        description: i.description,
+        enabled: true,
+        priority: 0,
+        location_ids: i.location_ids,
+        match_mode: i.match_mode,
+        conditions: i.conditions,
+        actions: i.actions,
+        created_at: String::new(),
+        last_run_at: None,
+        affected_count: 0,
+    }
 }

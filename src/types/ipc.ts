@@ -135,7 +135,7 @@ export interface Report {
 }
 
 export interface BackupInfo { id: string; path: string; createdAt: string; size: number; valid: boolean; schemaVersion: number; automatic: boolean }
-export interface ImportPreview { token: string; formatVersion: number; rules: number; categories: number; profiles: number; locations: number; hasSettings: boolean; warnings: string[] }
+export interface ImportPreview { token: string; formatVersion: number; rules: number; categories: number; profiles: number; locations: number; hasSettings: boolean; newLocations: string[]; keptLocations: string[]; newDestinations: string[]; warnings: string[] }
 
 export interface Diagnostics {
   version: string; os: string; arch: string; dbPath: string; dbSize: number; dbOk: boolean; schemaVersion: number; journalMode: string; watcherActive: boolean; watchedLocations: number;

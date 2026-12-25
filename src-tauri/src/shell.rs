@@ -57,7 +57,10 @@ pub fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error
         Err(e) => {
             // Nunca recria nem substitui a base de dados sem o utilizador saber.
             tracing::error!(code = %e.code, detail = %e.message, "arranque falhou");
-            let text = format!("Não foi possível abrir os dados da FlowDesk. Nenhum ficheiro foi alterado.\nFlowDesk could not open its data. No file was changed.\n\n{e}\n\n{}", log_dir.display());
+            let text = format!(
+                "Não foi possível abrir os dados da FlowDesk. Nenhum ficheiro foi alterado.\nFlowDesk could not open its data. No file was changed.\n\n{e}\n\n{}",
+                log_dir.display()
+            );
             h.dialog().message(text).title("FlowDesk").kind(MessageDialogKind::Error).show(|_| std::process::exit(1));
             return Ok(());
         }
@@ -74,7 +77,11 @@ pub fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error
     windows::apply_theme(&h, &s);
     windows::create_tray(&h, pt)?;
     // Arranque automático no início de sessão: fica apenas na barra de menus.
-    if std::env::args().any(|a| a == "--hidden") && s.general.onboarding_done { windows::hide_main(&h) } else { windows::show_main(&h, None) }
+    if std::env::args().any(|a| a == "--hidden") && s.general.onboarding_done {
+        windows::hide_main(&h)
+    } else {
+        windows::show_main(&h, None)
+    }
     engine.start_watcher();
     Ok(())
 }

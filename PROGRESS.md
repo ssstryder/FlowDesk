@@ -2,28 +2,44 @@
 
 Atualizado em 2026-12-25. Só consta como verificado o que foi realmente executado.
 
-## Implementado e verificado por testes automáticos
-Todos os testes Rust usam pastas temporárias, porta-chaves em memória e Gemini simulada.
-- Movimentação segura (14 testes): sem substituição, sem symlinks, verificação por hash, dois volumes reais, falhas em cada ponto crítico.
-- Organização, regras, destinos, undo e recuperação após interrupção (18 testes).
-- Gemini: privacidade, limites, respostas hostis, cache, chave fora da base de dados (9 testes).
-- Índice, duplicados, pesquisa, arquivos, relatórios, backups, monitorização, notificações (12 testes).
-- Contrato IPC: comandos, frontend e capabilities coincidem (1 teste); respostas reais do motor aceites pelo TypeScript.
-- Desempenho medido com 1000 ficheiros sintéticos: simular 0,10 s, organizar 0,66 s, desfazer 0,71 s.
+## Verificado por testes automáticos
+104 testes: 64 em Rust e 40 na interface, mais tipos e lint sem avisos. Os testes Rust usam pastas temporárias, porta-chaves em memória e Gemini simulada.
 
-## Implementado, por verificar
-- Camada Tauri (janelas, barra de menus, diálogos, arranque automático, modo de desenvolvimento): compila e a `FlowDesk.app` (Apple Silicon, ad hoc) é gerada; nunca foi aberta.
-- Interface React: páginas escritas, mas ainda não revistas nem vistas na aplicação real.
-- Porta-chaves real, notificações nativas e permissões de pastas do macOS.
-- Gemini real: nenhum pedido foi feito; confirmar o modelo `gemini-flash-lite-latest`.
+| Conjunto | Testes |
+| --- | --- |
+| Movimentação segura, incluindo dois volumes reais e disco cheio | 14 |
+| Organização, regras, destinos, anulação e recuperação após interrupção | 18 |
+| Gemini: privacidade, limites, falhas e respostas hostis | 9 |
+| Índice, duplicados, pesquisa, arquivos, relatórios, backups, monitorização | 12 |
+| Regressões da revisão de segurança | 10 |
+| Contrato IPC: comandos, frontend e permissões coincidem | 1 |
+| Interface | 40 |
+
+Desempenho com 1000 ficheiros sintéticos: simular 0,12 s, organizar 0,84 s, indexar 0,05 s, anular 0,73 s.
+
+## Verificado na app real
+Com uma pasta pessoal temporária e o modo de desenvolvimento:
+- Onboarding completo, com uma pasta adicionada.
+- Simular, organizar 5 ficheiros e anular: conteúdo e localização iguais ao original; um projeto Git ficou intacto.
+- Temas claro e escuro, menu da aplicação, fecho para segundo plano, instância única e saída limpa.
+
+A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é válida. Só a versão Apple Silicon foi aberta.
+
+## Implementado, por verificar à mão
+- Painel da barra de menus na app real (visto apenas no browser, com dados fictícios).
+- Notificações nativas, arranque automático, arrastar ficheiros do Finder e Quick Look.
+- Chave no Porta-chaves real e qualquer pedido real à Gemini. O modelo `gemini-3.5-flash-lite` consta da documentação da Google.
+- Pedidos de permissão do macOS para Secretária, Documentos e Transferências reais.
+- Execução num Mac Intel.
 
 ## Incompleto
-- Testes da interface: 39 de 40 passam. `tests/app.test.tsx` procura a tradução `app.pageFailed`, que não existe. O teste de onboarding falhou uma vez durante a build e passou depois.
-- Abrir e testar a `FlowDesk.app`; tentar a versão universal (Intel).
-- Revisão de segurança independente.
-- README, ARCHITECTURE, SECURITY, PRIVACY, CHANGELOG, ROADMAP e IMPLEMENTATION_PLAN.
-- `npm run contract` e a sua inclusão em `scripts/check.sh` (hoje: `cargo run -p flowdesk-core --example contract`).
-- `cargo fmt` e `prettier --check` ainda não foram corridos.
+- `cargo audit` e fuzzing dos leitores de formatos.
+- Adaptador para Windows.
+
+## Limitações conhecidas
+- Anular devolve os ficheiros, mas deixa as pastas vazias que foram criadas.
+- Se terminares o processo à força, a recuperação acontece no arranque seguinte.
 
 ## Bloqueado
-- Assinatura e notarização para distribuição: não há certificado Apple Developer. A build é apenas local (ad hoc).
+- Assinatura para distribuição e notarização: não há certificado Apple Developer.
+- Atualizações automáticas: não existe servidor. A app mostra "não configurado".

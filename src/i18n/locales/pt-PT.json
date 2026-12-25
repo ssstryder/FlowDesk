@@ -103,6 +103,7 @@
     "archive_unsafe": "O arquivo contém caminhos perigosos e não foi extraído.",
     "archive_corrupt": "O arquivo está danificado.",
     "archive_too_large": "O conteúdo do arquivo excede o limite de segurança.",
+    "move_unconfirmed": "O ficheiro foi movido, mas não foi possível confirmar. Vê a página Recuperação.",
     "plan_expired": "Esta simulação expirou. Simula novamente.",
     "unsupported": "Esta operação não é suportada.",
     "interrupted": "A operação foi interrompida.",
@@ -149,6 +150,7 @@
     "no_permission": "Sem permissão",
     "previously_undone": "Anulaste este movimento antes",
     "destination_unavailable": "Destino indisponível",
+    "destination_protected": "Pasta de destino protegida ou excluída",
     "flowdesk_data": "Dados do FlowDesk"
   },
   "tasks": {
@@ -1426,7 +1428,11 @@
       "importTitle": "Importar esta configuração?",
       "imported": "Configuração importada",
       "profiles": "Perfis",
-      "withSettings": "O ficheiro também substitui as definições atuais.",
+      "withSettings": "O ficheiro também substitui as definições atuais, exceto as do Gemini.",
+      "importSafe": "As regras e as localizações novas entram desativadas, para as poderes rever antes de as ligar.",
+      "newLocations": "Localizações novas",
+      "keptLocations": "Já existem e ficam como estão",
+      "newDestinations": "Destinos que tens de voltar a escolher",
       "withoutSettings": "As definições atuais não são alteradas.",
       "warnings": "Avisos do ficheiro",
       "reportPaths": "Incluir caminhos nos relatórios exportados",

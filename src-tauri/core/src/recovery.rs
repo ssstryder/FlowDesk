@@ -16,14 +16,40 @@ const SESSION_SQL: &str = "SELECT s.id,s.kind,s.location_id,s.location_name,s.st
 
 pub(crate) fn op_row(r: &Row) -> rusqlite::Result<Operation> {
     Ok(Operation {
-        id: r.get(0)?, session_id: r.get(1)?, source_path: r.get(2)?, dest_path: r.get(3)?, original_name: r.get(4)?, final_name: r.get(5)?, size: r.get(6)?, hash: r.get(7)?, category_id: r.get(8)?, confidence: r.get(9)?,
-        source: r.get(10)?, rule_id: r.get(11)?, created_at: r.get(12)?, state: r.get(13)?, error: r.get::<_, Option<String>>(14)?.and_then(|s| serde_json::from_str(&s).ok()), reverts_op_id: r.get(15)?,
+        id: r.get(0)?,
+        session_id: r.get(1)?,
+        source_path: r.get(2)?,
+        dest_path: r.get(3)?,
+        original_name: r.get(4)?,
+        final_name: r.get(5)?,
+        size: r.get(6)?,
+        hash: r.get(7)?,
+        category_id: r.get(8)?,
+        confidence: r.get(9)?,
+        source: r.get(10)?,
+        rule_id: r.get(11)?,
+        created_at: r.get(12)?,
+        state: r.get(13)?,
+        error: r.get::<_, Option<String>>(14)?.and_then(|s| serde_json::from_str(&s).ok()),
+        reverts_op_id: r.get(15)?,
     })
 }
 pub(crate) fn session_row(r: &Row) -> rusqlite::Result<Session> {
     Ok(Session {
-        id: r.get(0)?, kind: r.get(1)?, location_id: r.get(2)?, location_name: r.get(3)?, started_at: r.get(4)?, finished_at: r.get(5)?, state: r.get(6)?, analyzed: r.get(7)?, moved: r.get(8)?, skipped: r.get(9)?, errors: r.get(10)?,
-        duration_ms: r.get(11)?, rules_version: r.get(12)?, undoable: r.get(13)?,
+        id: r.get(0)?,
+        kind: r.get(1)?,
+        location_id: r.get(2)?,
+        location_name: r.get(3)?,
+        started_at: r.get(4)?,
+        finished_at: r.get(5)?,
+        state: r.get(6)?,
+        analyzed: r.get(7)?,
+        moved: r.get(8)?,
+        skipped: r.get(9)?,
+        errors: r.get(10)?,
+        duration_ms: r.get(11)?,
+        rules_version: r.get(12)?,
+        undoable: r.get(13)?,
     })
 }
 /// Escapa os caracteres especiais de LIKE.
@@ -50,8 +76,17 @@ fn raw_row(r: &Row) -> rusqlite::Result<Raw> {
     let p = |i| r.get::<_, String>(i).map(PathBuf::from);
     let n = |i| r.get::<_, i64>(i).map(|v| v as u64);
     Ok(Raw {
-        id: r.get(0)?, state: r.get(1)?, source_root: p(2)?, dest_root: p(3)?, source: p(4)?, dest: p(5)?, temp: r.get::<_, Option<String>>(6)?.map(PathBuf::from), original: Identity { dev: n(7)?, ino: n(8)?, size: n(9)?, mtime_ns: r.get(10)? },
-        dest_id: r.get::<_, Option<i64>>(11)?.zip(r.get::<_, Option<i64>>(12)?).map(|(a, b)| (a as u64, b as u64)), hash: r.get(13)?, updated: r.get(14)?,
+        id: r.get(0)?,
+        state: r.get(1)?,
+        source_root: p(2)?,
+        dest_root: p(3)?,
+        source: p(4)?,
+        dest: p(5)?,
+        temp: r.get::<_, Option<String>>(6)?.map(PathBuf::from),
+        original: Identity { dev: n(7)?, ino: n(8)?, size: n(9)?, mtime_ns: r.get(10)? },
+        dest_id: r.get::<_, Option<i64>>(11)?.zip(r.get::<_, Option<i64>>(12)?).map(|(a, b)| (a as u64, b as u64)),
+        hash: r.get(13)?,
+        updated: r.get(14)?,
     })
 }
 
@@ -100,7 +135,8 @@ impl Engine {
         let w = w.join(" AND ");
         let c = self.db.lock();
         let total = c.query_row(&format!("SELECT COUNT(*) FROM file_operations o WHERE {w}"), rusqlite::params_from_iter(&a), |r| r.get(0))?;
-        let mut q = c.prepare(&format!("SELECT {OP_COLS} FROM file_operations o WHERE {w} ORDER BY {col} {dir}, o.seq LIMIT {} OFFSET {}", f.limit.clamp(1, 100_000), f.offset.max(0)))?;
+        let mut q =
+            c.prepare(&format!("SELECT {OP_COLS} FROM file_operations o WHERE {w} ORDER BY {col} {dir}, o.seq LIMIT {} OFFSET {}", f.limit.clamp(1, 100_000), f.offset.max(0)))?;
         let items = q.query_map(rusqlite::params_from_iter(&a), op_row)?.collect::<rusqlite::Result<_>>()?;
         Ok(Page { items, total })
     }
@@ -135,7 +171,11 @@ impl Engine {
                 return err("file_changed", "o ficheiro foi substituído depois da organização");
             }
         }
-        let later: bool = self.db.lock().query_row("SELECT EXISTS(SELECT 1 FROM file_operations WHERE source_path=?1 AND ino=?2 AND id<>?3 AND state='completed' AND created_at>=?4 AND reverts_op_id IS NULL)", params![o.dest.to_string_lossy(), m.ino as i64, o.id, o.updated], |r| r.get(0))?;
+        let later: bool = self.db.lock().query_row(
+            "SELECT EXISTS(SELECT 1 FROM file_operations WHERE source_path=?1 AND ino=?2 AND id<>?3 AND state='completed' AND created_at>=?4 AND reverts_op_id IS NULL)",
+            params![o.dest.to_string_lossy(), m.ino as i64, o.id, o.updated],
+            |r| r.get(0),
+        )?;
         if later {
             return Err(AppError::code("later_operation"));
         }
@@ -146,7 +186,19 @@ impl Engine {
             return Err(AppError::code("origin_unavailable"));
         }
         let (dir, name) = o.source.parent().zip(o.source.file_name()).ok_or_else(|| AppError::code("path_invalid"))?;
-        Ok(Job { source_root: o.dest_root.clone(), source: o.dest.clone(), dest_root: o.source_root.clone(), dest_dir: dir.into(), name: name.to_string_lossy().into(), identity: m.identity(), category: None, confidence: None, origin: None, rule_id: None, reverts: Some(o.id.clone()) })
+        Ok(Job {
+            source_root: o.dest_root.clone(),
+            source: o.dest.clone(),
+            dest_root: o.source_root.clone(),
+            dest_dir: dir.into(),
+            name: name.to_string_lossy().into(),
+            identity: m.identity(),
+            category: None,
+            confidence: None,
+            origin: None,
+            rule_id: None,
+            reverts: Some(o.id.clone()),
+        })
     }
     fn undo(&self, ops: Vec<Raw>) -> Result<UndoOutcome> {
         if ops.is_empty() {
@@ -165,8 +217,11 @@ impl Engine {
             return Ok(UndoOutcome { reverted: 0, skipped, session_id: None });
         }
         let session = new_id();
-        let name: String = self.db.lock().query_row("SELECT location_name FROM organization_sessions WHERE id=(SELECT session_id FROM file_operations WHERE id=?1)", [&ops[0].id], |r| r.get(0))?;
-        let t = run_jobs(self, &session, "undo", None, &name, &jobs, ops.len() as i64, skipped.len() as i64, &|_| Ok(()), &|_| Ok(()))?;
+        let name: String =
+            self.db
+                .lock()
+                .query_row("SELECT location_name FROM organization_sessions WHERE id=(SELECT session_id FROM file_operations WHERE id=?1)", [&ops[0].id], |r| r.get(0))?;
+        let t = run_jobs(self, &session, "undo", None, &name, &jobs, ops.len() as i64, skipped.len() as i64, &|_| Ok(()), &|_| self.tasks.check_open())?;
         if let Some(x) = t.stopped {
             return Err(x);
         }
@@ -181,29 +236,37 @@ impl Engine {
             let mut q = c.prepare(&format!("SELECT {OP_COLS} FROM file_operations o WHERE o.state='recoveryRequired' ORDER BY o.updated_at DESC"))?;
             q.query_map([], op_row)?.collect::<rusqlite::Result<_>>()?
         };
-        ops.into_iter().map(|operation| {
-            let raw = self.raws("WHERE id=?1", [&operation.id])?.remove(0);
-            let ex = |p: &Path| p.symlink_metadata().is_ok();
-            let (s, d) = (ex(&raw.source), ex(&raw.dest));
-            let identical = (s && d).then(|| self.identical(&raw));
-            let mut actions = vec![];
-            if identical == Some(true) {
-                actions.push("finish".to_string());
-            }
-            if s && d {
-                actions.push("keepBoth".into());
-            }
-            actions.push("dismiss".into());
-            Ok(RecoveryItem { source_exists: s, dest_exists: d, temp_exists: raw.temp.as_deref().is_some_and(ex), identical, actions, operation })
-        }).collect()
+        ops.into_iter()
+            .map(|operation| {
+                let raw = self.raws("WHERE id=?1", [&operation.id])?.remove(0);
+                let ex = |p: &Path| p.symlink_metadata().is_ok();
+                let (s, d) = (ex(&raw.source), ex(&raw.dest));
+                let identical = (s && d).then(|| self.identical(&raw));
+                let mut actions = vec![];
+                if identical == Some(true) {
+                    actions.push("finish".to_string());
+                }
+                if s && d {
+                    actions.push("keepBoth".into());
+                }
+                actions.push("dismiss".into());
+                Ok(RecoveryItem { source_exists: s, dest_exists: d, temp_exists: raw.temp.as_deref().is_some_and(ex), identical, actions, operation })
+            })
+            .collect()
     }
     fn identical(&self, o: &Raw) -> bool {
         let h = |p: &Path| hashing::full_path(p, &mut |_| Ok(())).ok();
-        let same_file = self.platform.metadata(&o.source).ok().zip(self.platform.metadata(&o.dest).ok()).is_none_or(|(a, b)| a.kind != FileKind::File || b.kind != FileKind::File || (a.dev, a.ino) == (b.dev, b.ino));
+        let same_file = self
+            .platform
+            .metadata(&o.source)
+            .ok()
+            .zip(self.platform.metadata(&o.dest).ok())
+            .is_none_or(|(a, b)| a.kind != FileKind::File || b.kind != FileKind::File || (a.dev, a.ino) == (b.dev, b.ino));
         !same_file && h(&o.source).is_some_and(|a| Some(a) == h(&o.dest))
     }
     pub fn resolve_recovery(&self, id: &str, action: &str) -> Result<()> {
         let o = self.raws("WHERE id=?1 AND state='recoveryRequired'", [id])?.into_iter().next().ok_or_else(|| AppError::code("not_found"))?;
+        let _lock = self.tasks.lock_trees(vec![o.source_root.clone(), o.dest_root.clone()], None)?;
         match action {
             "finish" => {
                 let src = self.platform.metadata(&o.source)?;
@@ -238,7 +301,16 @@ pub(crate) fn reconcile(e: &Engine) -> Result<usize> {
     }
     let mut pending = 0;
     for o in &ops {
-        let src = e.platform.metadata(&o.source).ok();
+        // "Não consigo ler" não é o mesmo que "já não existe": um disco desligado pede uma decisão, não uma conclusão.
+        let src = match e.platform.metadata(&o.source) {
+            Ok(m) => Some(m),
+            Err(x) if o.state != "planned" && !(x.is("file_missing") && o.source_root.is_dir()) => {
+                set_state(e, &o.id, "recoveryRequired", Some(&x))?;
+                pending += 1;
+                continue;
+            }
+            Err(_) => None,
+        };
         // Se o destino registado ainda é o temporário, a cópia nunca chegou a ser finalizada.
         let dst = e.platform.metadata(&o.dest).ok().filter(|_| o.temp.as_ref() != Some(&o.dest));
         let src_ok = src.as_ref().is_some_and(|m| m.identity() == o.original);
