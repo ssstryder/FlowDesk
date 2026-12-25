@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-override-plan-item"
+description = "Enables the override_plan_item command without any pre-configured scope."
+commands.allow = ["override_plan_item"]
+
+[[permission]]
+identifier = "deny-override-plan-item"
+description = "Denies the override_plan_item command without any pre-configured scope."
+commands.deny = ["override_plan_item"]

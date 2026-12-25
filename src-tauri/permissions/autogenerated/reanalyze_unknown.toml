@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reanalyze-unknown"
+description = "Enables the reanalyze_unknown command without any pre-configured scope."
+commands.allow = ["reanalyze_unknown"]
+
+[[permission]]
+identifier = "deny-reanalyze-unknown"
+description = "Denies the reanalyze_unknown command without any pre-configured scope."
+commands.deny = ["reanalyze_unknown"]

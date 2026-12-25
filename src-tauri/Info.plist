@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>pt-PT</string>
+  <key>CFBundleLocalizations</key><array><string>pt-PT</string><string>en</string></array>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>NSDesktopFolderUsageDescription</key><string>A FlowDesk precisa de acesso ao Ambiente de trabalho para organizar os ficheiros que escolheres.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>A FlowDesk precisa de acesso aos Documentos para organizar os ficheiros que escolheres.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>A FlowDesk precisa de acesso às Transferências para organizar os ficheiros que escolheres.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>A FlowDesk precisa de acesso a este volume para organizar as pastas que autorizaste.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>A FlowDesk precisa de acesso a este volume para organizar as pastas que autorizaste.</string>
+</dict>
+</plist>

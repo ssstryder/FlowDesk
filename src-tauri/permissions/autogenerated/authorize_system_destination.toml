@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-authorize-system-destination"
+description = "Enables the authorize_system_destination command without any pre-configured scope."
+commands.allow = ["authorize_system_destination"]
+
+[[permission]]
+identifier = "deny-authorize-system-destination"
+description = "Denies the authorize_system_destination command without any pre-configured scope."
+commands.deny = ["authorize_system_destination"]

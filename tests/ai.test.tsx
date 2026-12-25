@@ -1,0 +1,56 @@
+import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { fail } from "./mock/backend";
+import { emptyState } from "./mock/state";
+import { renderApp } from "./render";
+
+const KEY = "test-key-not-real-1234";
+const enabled = () => {
+  const state = emptyState();
+  state.boot.settings.ai.enabled = true;
+  return state;
+};
+const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie + window.location.href;
+
+describe("Gemini settings", () => {
+  it("hands the key to the backend once and keeps it nowhere else", async () => {
+    const { user, backend, container } = renderApp("/ai", enabled());
+    const input = await screen.findByLabelText("Gemini API key");
+    expect(input).toHaveAttribute("type", "password");
+    await user.type(input, KEY);
+    await user.click(screen.getByRole("button", { name: "Show key" }));
+    expect(input).toHaveAttribute("type", "text");
+    await user.click(screen.getByRole("button", { name: "Save key" }));
+
+    await screen.findByText("A key is stored in the Keychain");
+    expect(screen.getByLabelText("Gemini API key")).toHaveValue("");
+    expect(screen.getByLabelText("Gemini API key")).toHaveAttribute("type", "password");
+    expect(container.innerHTML).not.toContain(KEY);
+    expect(stored()).not.toContain(KEY);
+    expect(backend.calls.filter((c) => JSON.stringify(c.args).includes(KEY)).map((c) => c.cmd)).toEqual(["set_ai_key"]);
+  });
+
+  it("explains a rejected key", async () => {
+    const { user, backend } = renderApp("/ai", { ...enabled(), hasKey: true });
+    backend.override("test_ai", fail("ai_invalid_key"));
+    await user.click(await screen.findByRole("button", { name: "Test" }));
+    expect(await screen.findByText("Google rejected the API key.")).toBeInTheDocument();
+  });
+
+  it("keeps level 3 locked until it is acknowledged, and falls back when withdrawn", async () => {
+    const { user, backend } = renderApp("/ai", enabled());
+    const level3 = await screen.findByRole("radio", { name: /Level 3/ });
+    expect(level3).toBeDisabled();
+    const ack = screen.getByRole("checkbox", { name: /I understand that level 3/ });
+    await user.click(ack);
+    expect(level3).toBeEnabled();
+    await user.click(level3);
+    await waitFor(() =>
+      expect(backend.state.boot.settings.ai).toMatchObject({ privacyLevel: 3, fullContentAcknowledged: true }),
+    );
+    await user.click(ack);
+    await waitFor(() =>
+      expect(backend.state.boot.settings.ai).toMatchObject({ privacyLevel: 2, fullContentAcknowledged: false }),
+    );
+  });
+});

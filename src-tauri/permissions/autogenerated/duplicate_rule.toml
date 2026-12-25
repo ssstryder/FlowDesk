@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-duplicate-rule"
+description = "Enables the duplicate_rule command without any pre-configured scope."
+commands.allow = ["duplicate_rule"]
+
+[[permission]]
+identifier = "deny-duplicate-rule"
+description = "Denies the duplicate_rule command without any pre-configured scope."
+commands.deny = ["duplicate_rule"]

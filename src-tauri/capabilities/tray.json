@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tray",
+  "description": "Painel da barra de menus: apenas estado e ações rápidas.",
+  "windows": [
+    "tray"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-bootstrap",
+    "allow-dashboard",
+    "allow-list-locations",
+    "allow-list-tasks",
+    "allow-organize-location",
+    "allow-simulate-location",
+    "allow-pause-task",
+    "allow-resume-task",
+    "allow-cancel-task",
+    "allow-set-monitoring-paused",
+    "allow-list-notifications",
+    "allow-mark-notifications-read",
+    "allow-show-main",
+    "allow-quit-app"
+  ]
+}

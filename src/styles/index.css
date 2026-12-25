@@ -1,0 +1,218 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-inset: var(--c-inset);
+  --color-hover: var(--c-hover);
+  --color-active: var(--c-active);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-text: var(--c-text);
+  --color-text2: var(--c-text2);
+  --color-text3: var(--c-text3);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-on: var(--accent-on);
+  --color-accent-text: var(--c-accent-text);
+  --color-info: var(--c-info);
+  --color-success: var(--c-success);
+  --color-success-text: var(--c-success-text);
+  --color-warning: var(--c-warning);
+  --color-warning-text: var(--c-warning-text);
+  --color-error: var(--c-error);
+  --color-error-text: var(--c-error-text);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --shadow-card: var(--shadow-1);
+  --shadow-pop: var(--shadow-2);
+  --spacing: var(--sp);
+  --text-2xs: 10.5px;
+  --text-xs: 11.5px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --default-transition-duration: var(--dur);
+  --default-transition-timing-function: var(--ease);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--c-text);
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--c-line);
+  }
+  button,
+  a,
+  select,
+  label {
+    cursor: default;
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--accent) 80%, var(--c-text));
+    outline-offset: 1px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--c-text3);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--c-line-strong);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 99px;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .glass {
+    background: color-mix(in srgb, var(--c-surface) max(45%, calc(var(--glass) * 1%)), transparent);
+    backdrop-filter: blur(var(--blur)) saturate(1.5);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.5);
+  }
+  .glass-pop {
+    background: color-mix(in srgb, var(--c-raised) max(86%, calc(var(--glass) * 1%)), transparent);
+    backdrop-filter: blur(var(--blur)) saturate(1.6);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6);
+  }
+  .app-chrome {
+    background: color-mix(in srgb, var(--c-bg) max(40%, calc(var(--glass) * 1%)), transparent);
+  }
+  .app-content {
+    background:
+      radial-gradient(90% 46% at 78% -8%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+      color-mix(in srgb, var(--c-bg) max(55%, calc(var(--glass) * 1%)), transparent);
+  }
+  .card {
+    background: color-mix(in srgb, var(--c-surface) max(55%, calc(var(--glass) * 1%)), transparent);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-1);
+  }
+  .field {
+    height: calc(var(--sp) * 7);
+    border-radius: var(--r-sm);
+    border: 1px solid var(--c-line-strong);
+    background: var(--c-inset);
+    padding: 0 calc(var(--sp) * 2.25);
+    color: var(--c-text);
+    font-size: 13px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .field:disabled {
+    opacity: 0.5;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 24px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' fill='none' stroke='%238793a8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    text-overflow: ellipsis;
+  }
+  select.field option {
+    background: var(--c-raised);
+    color: var(--c-text);
+  }
+  .selectable {
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+  }
+  .range {
+    appearance: none;
+    height: 18px;
+    background: transparent;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9px;
+    background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--c-active) var(--fill, 0%));
+    box-shadow: inset 0 0 0 0.5px var(--c-line-strong);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.2),
+      0 1px 4px rgb(0 0 0 / 0.35);
+  }
+}
+
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(280%);
+  }
+}
+.animate-indeterminate {
+  animation: indeterminate 1.4s var(--ease) infinite;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.animate-rise {
+  animation: rise 180ms var(--ease);
+}
+
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion="off"] .animate-indeterminate {
+  width: 100%;
+  opacity: 0.5;
+}

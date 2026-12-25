@@ -1,0 +1,98 @@
+/* Design tokens. Everything visual resolves to one of these variables. */
+:root {
+  --accent: #8b5cf6;
+  --accent-strong: color-mix(in oklab, var(--accent) 86%, black);
+  --accent-on: #ffffff;
+  --glass: 72;
+  --blur: 24px;
+  --sp: 4px;
+  --row-h: 34px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 160ms;
+  --cat-1: #8b5cf6;
+  --cat-2: #38bdf8;
+  --cat-3: #22c55e;
+  --cat-4: #f59e0b;
+  --cat-5: #ec4899;
+  --cat-6: #14b8a6;
+  --cat-7: #f97316;
+  --cat-8: #64748b;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #0b0d14;
+  --c-surface: #151824;
+  --c-raised: #1c2030;
+  --c-inset: rgb(0 0 0 / 0.22);
+  --c-hover: rgb(255 255 255 / 0.05);
+  --c-active: rgb(255 255 255 / 0.09);
+  --c-line: rgb(255 255 255 / 0.075);
+  --c-line-strong: rgb(255 255 255 / 0.15);
+  --c-text: #f8fafc;
+  --c-text2: #94a3b8;
+  --c-text3: #7f8ca3;
+  --c-accent-text: color-mix(in oklab, var(--accent) 66%, white);
+  --c-info: #38bdf8;
+  --c-success: #22c55e;
+  --c-success-text: #4ade80;
+  --c-warning: #f59e0b;
+  --c-warning-text: #fbbf24;
+  --c-error: #ef4444;
+  --c-error-text: #f87171;
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  --shadow-1: var(--edge), 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-2: var(--edge), 0 12px 40px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #eef0f6;
+  --c-surface: #ffffff;
+  --c-raised: #ffffff;
+  --c-inset: rgb(15 23 42 / 0.045);
+  --c-hover: rgb(15 23 42 / 0.045);
+  --c-active: rgb(15 23 42 / 0.085);
+  --c-line: rgb(15 23 42 / 0.1);
+  --c-line-strong: rgb(15 23 42 / 0.2);
+  --c-text: #0f172a;
+  --c-text2: #475569;
+  --c-text3: #56637a;
+  --c-accent-text: color-mix(in oklab, var(--accent) 78%, black);
+  --c-info: #0369a1;
+  --c-success: #16a34a;
+  --c-success-text: #15703a;
+  --c-warning: #d97706;
+  --c-warning-text: #9a4a07;
+  --c-error: #dc2626;
+  --c-error-text: #b91c1c;
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --shadow-1: var(--edge), 0 1px 2px rgb(15 23 42 / 0.07);
+  --shadow-2: var(--edge), 0 12px 40px rgb(15 23 42 / 0.18), 0 2px 8px rgb(15 23 42 / 0.08);
+}
+
+:root[data-contrast="high"] {
+  --c-line: color-mix(in srgb, var(--c-text) 32%, transparent);
+  --c-line-strong: color-mix(in srgb, var(--c-text) 60%, transparent);
+  --c-text2: color-mix(in srgb, var(--c-text) 86%, var(--c-bg));
+  --c-text3: color-mix(in srgb, var(--c-text) 78%, var(--c-bg));
+}
+
+:root[data-density="compact"] {
+  --sp: 3.4px;
+  --row-h: 28px;
+}
+
+:root[data-transparency="off"] {
+  --glass: 100;
+  --blur: 0px;
+}
+
+:root[data-motion="off"] {
+  --dur: 0ms;
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rule-conflicts"
+description = "Enables the rule_conflicts command without any pre-configured scope."
+commands.allow = ["rule_conflicts"]
+
+[[permission]]
+identifier = "deny-rule-conflicts"
+description = "Denies the rule_conflicts command without any pre-configured scope."
+commands.deny = ["rule_conflicts"]

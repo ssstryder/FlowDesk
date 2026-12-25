@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-index-locations"
+description = "Enables the index_locations command without any pre-configured scope."
+commands.allow = ["index_locations"]
+
+[[permission]]
+identifier = "deny-index-locations"
+description = "Denies the index_locations command without any pre-configured scope."
+commands.deny = ["index_locations"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-standard-location"
+description = "Enables the add_standard_location command without any pre-configured scope."
+commands.allow = ["add_standard_location"]
+
+[[permission]]
+identifier = "deny-add-standard-location"
+description = "Denies the add_standard_location command without any pre-configured scope."
+commands.deny = ["add_standard_location"]

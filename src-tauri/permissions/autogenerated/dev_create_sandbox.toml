@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dev-create-sandbox"
+description = "Enables the dev_create_sandbox command without any pre-configured scope."
+commands.allow = ["dev_create_sandbox"]
+
+[[permission]]
+identifier = "deny-dev-create-sandbox"
+description = "Denies the dev_create_sandbox command without any pre-configured scope."
+commands.deny = ["dev_create_sandbox"]
