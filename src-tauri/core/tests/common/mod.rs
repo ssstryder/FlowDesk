@@ -45,6 +45,9 @@ impl Platform for TestPlatform {
     fn move_file(&self, r: &MoveRequest, h: &dyn Hooks) -> Result<MoveOutcome> {
         self.real.move_file(&MoveRequest { force_copy: *self.force_copy.lock(), ..r.clone() }, h)
     }
+    fn exclusive_rename(&self, d: &Path) -> bool {
+        self.real.exclusive_rename(d)
+    }
     fn remove_verified(&self, r: &Path, p: &Path, i: Identity) -> Result<()> {
         self.real.remove_verified(r, p, i)
     }

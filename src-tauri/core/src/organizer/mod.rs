@@ -9,6 +9,7 @@ use crate::errors::{AppError, Result, err};
 use crate::platform::Identity;
 use crate::safety::Guard;
 use crate::tasks::TaskManager;
+pub(crate) use plan::own_folders;
 pub use plan::{Options, build};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

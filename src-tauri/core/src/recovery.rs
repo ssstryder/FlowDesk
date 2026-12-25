@@ -7,6 +7,7 @@ use crate::filesystem::mover::MoveOutcome;
 use crate::organizer::Job;
 use crate::organizer::execute::{complete, run_jobs, set_state};
 use crate::platform::{FileKind, Identity};
+use crate::safety::Guard;
 use rusqlite::{OptionalExtension, Row, params, types::Value};
 use std::path::{Path, PathBuf};
 
@@ -157,13 +158,25 @@ impl Engine {
         self.undo(self.raws("WHERE id=?1 AND state='completed' AND reverts_op_id IS NULL", [id])?)
     }
 
+    /// Uma base de dados reposta pode ter sido alterada: as raízes registadas voltam a ser validadas.
+    fn check_roots(&self, o: &Raw) -> Result<()> {
+        for r in [&o.source_root, &o.dest_root] {
+            if let Err(x) = Guard::check_root(&*self.platform, &self.app_dirs(), r) {
+                return err("location_protected", x.code);
+            }
+        }
+        Ok(())
+    }
     /// Confirma que a operação pode ser revertida com segurança e devolve a movimentação inversa.
     fn undo_job(&self, o: &Raw) -> Result<Job> {
+        self.check_roots(o)?;
         let m = self.platform.metadata(&o.dest)?;
         if m.kind != FileKind::File {
             return err("file_changed", "no destino já não está um ficheiro normal");
         }
-        let same = o.dest_id == Some((m.dev, m.ino));
+        // Sem hash foi um `rename`: o ficheiro intacto mantém inode, tamanho e data, mesmo que o disco tenha sido religado.
+        let remounted = o.hash.is_none() && o.dest_id.is_some_and(|(dev, ino)| m.identity().same_file(&Identity { dev, ino, ..o.original }));
+        let same = o.dest_id == Some((m.dev, m.ino)) || remounted || (m.size == 0 && o.original.size == 0);
         if !same {
             // Outro ficheiro ocupa o caminho: só avança se o conteúdo for comprovadamente o mesmo.
             let equal = m.size == o.original.size && o.hash.as_ref().is_some_and(|h| hashing::full_path(&o.dest, &mut |_| Ok(())).is_ok_and(|x| x == *h));
@@ -269,8 +282,9 @@ impl Engine {
         let _lock = self.tasks.lock_trees(vec![o.source_root.clone(), o.dest_root.clone()], None)?;
         match action {
             "finish" => {
+                self.check_roots(&o)?;
                 let src = self.platform.metadata(&o.source)?;
-                if src.identity() != o.original || !self.identical(&o) {
+                if !src.identity().same_file(&o.original) || !self.identical(&o) {
                     return err("integrity_failed", "as duas cópias já não são iguais; nada foi removido");
                 }
                 let dest = self.platform.metadata(&o.dest)?;
@@ -313,8 +327,8 @@ pub(crate) fn reconcile(e: &Engine) -> Result<usize> {
         };
         // Se o destino registado ainda é o temporário, a cópia nunca chegou a ser finalizada.
         let dst = e.platform.metadata(&o.dest).ok().filter(|_| o.temp.as_ref() != Some(&o.dest));
-        let src_ok = src.as_ref().is_some_and(|m| m.identity() == o.original);
-        let moved = dst.as_ref().filter(|m| (m.dev, m.ino, m.size) == (o.original.dev, o.original.ino, o.original.size));
+        let src_ok = src.as_ref().is_some_and(|m| m.identity().same_file(&o.original));
+        let moved = dst.as_ref().filter(|m| (m.dev, m.ino, m.size) == (o.original.dev, o.original.ino, o.original.size) || m.identity().same_file(&o.original));
         if let Some(m) = moved.filter(|_| src.is_none()) {
             // O rename aconteceu, mas o registo final não.
             complete(e, &o.id, &MoveOutcome { dest: o.dest.clone(), identity: m.identity(), hash: None, renamed: false })?;

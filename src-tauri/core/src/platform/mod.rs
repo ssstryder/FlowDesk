@@ -51,6 +51,13 @@ pub struct Identity {
     pub mtime_ns: i64,
 }
 
+impl Identity {
+    /// O mesmo ficheiro, intacto, mesmo que o disco tenha voltado a ser ligado: o `dev` muda a cada montagem.
+    pub fn same_file(&self, o: &Identity) -> bool {
+        Identity { dev: o.dev, ..*self } == *o
+    }
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeInfo {
@@ -69,6 +76,8 @@ pub trait Platform: Send + Sync {
     fn metadata(&self, path: &Path) -> Result<FsMeta>;
     /// Move sem nunca substituir o destino.
     fn move_file(&self, req: &MoveRequest, hooks: &dyn Hooks) -> Result<MoveOutcome>;
+    /// O volume desta pasta permite mover sem nunca substituir. Não escreve nada para o saber.
+    fn exclusive_rename(&self, dir: &Path) -> bool;
     /// Remove uma entrada só se ainda tiver a identidade indicada (conclusão de uma movimentação entre volumes).
     fn remove_verified(&self, root: &Path, path: &Path, expected: Identity) -> Result<()>;
     /// Outro processo tem o ficheiro aberto. `None` se não for possível saber.

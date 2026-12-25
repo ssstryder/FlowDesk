@@ -491,12 +491,19 @@ impl Engine {
             return err(if r.code == "system" { "location_too_broad" } else { "location_protected" }, r.code);
         }
         std::fs::read_dir(&real)?;
+        if !self.platform.exclusive_rename(&real) {
+            return err("volume_unsupported", "o volume não garante movimentação sem substituição");
+        }
         Ok(real)
     }
     /// `path` vem de um seletor nativo, de uma pasta padrão ou de um drop registado pelo backend, nunca de texto livre.
     pub fn add_location(&self, path: &Path, kind: &str) -> Result<Location> {
         let real = self.validate_root(path)?;
-        if self.location_paths()?.iter().any(|(_, p)| *p == real) {
+        if let Some((id, _)) = self.location_paths()?.into_iter().find(|(_, p)| *p == real) {
+            // Escolher outra vez uma pasta que veio de um backup é a forma de a autorizar.
+            if self.unconfirmed()?.iter().any(|p| Path::new(p) == real) {
+                return self.update_location(&id, LocationPatch { enabled: Some(true), ..Default::default() });
+            }
             return Err(AppError::code("location_exists"));
         }
         let kind = if kind != "custom" {
@@ -523,6 +530,7 @@ impl Engine {
             t.execute("INSERT INTO location_settings VALUES (?1,?2)", params![id, serde_json::to_string(&LocationSettings::default())?])?;
             Ok(())
         })?;
+        self.confirm_root(&real.to_string_lossy())?;
         self.changed("locations");
         self.location(&id)
     }
@@ -552,6 +560,9 @@ impl Engine {
             }
             Ok(())
         })?;
+        if p.enabled == Some(true) {
+            self.confirm_root(&old.path)?;
+        }
         self.changed("locations");
         self.location(id)
     }
@@ -607,12 +618,14 @@ impl Engine {
 
     // ---- destinos autorizados ----
     pub fn destinations(&self) -> Result<Vec<Destination>> {
+        // Um destino por confirmar aparece como indisponível até o utilizador o voltar a escolher.
+        let waiting = self.unconfirmed()?;
         let c = self.db.lock();
         let mut q = c.prepare_cached("SELECT id,path,label,kind FROM authorized_destinations ORDER BY created_at")?;
         let v = q
             .query_map([], |r| {
                 let path: String = r.get(1)?;
-                Ok(Destination { id: r.get(0)?, exists: Path::new(&path).is_dir(), path, label: r.get(2)?, kind: r.get(3)? })
+                Ok(Destination { id: r.get(0)?, exists: !waiting.contains(&path) && Path::new(&path).is_dir(), path, label: r.get(2)?, kind: r.get(3)? })
             })?
             .collect::<rusqlite::Result<_>>()?;
         Ok(v)
@@ -623,7 +636,9 @@ impl Engine {
     pub fn add_destination(&self, path: &Path, kind: &str) -> Result<Destination> {
         let real = self.validate_root(path)?;
         let p = real.to_string_lossy().to_string();
+        self.confirm_root(&p)?;
         if let Some(d) = self.destinations()?.into_iter().find(|d| d.path == p) {
+            self.changed("locations");
             return Ok(d);
         }
         let id = new_id();

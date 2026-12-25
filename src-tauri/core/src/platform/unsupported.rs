@@ -26,6 +26,9 @@ impl Platform for Unsupported {
     fn move_file(&self, _: &MoveRequest, _: &dyn Hooks) -> Result<MoveOutcome> {
         no()
     }
+    fn exclusive_rename(&self, _: &Path) -> bool {
+        false
+    }
     fn remove_verified(&self, _: &Path, _: &Path, _: Identity) -> Result<()> {
         no()
     }

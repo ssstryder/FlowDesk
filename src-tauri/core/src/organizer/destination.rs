@@ -45,7 +45,7 @@ impl Resolver {
         let d = d.ok_or_else(|| AppError::code("destination_unavailable"))?;
         let p = PathBuf::from(&d.path);
         // O destino tem de continuar a ser a mesma pasta canónica que foi autorizada.
-        if std::fs::canonicalize(&p).is_ok_and(|r| r == p) { Ok(p) } else { Err(AppError::code("destination_unavailable")) }
+        if d.exists && std::fs::canonicalize(&p).is_ok_and(|r| r == p) { Ok(p) } else { Err(AppError::code("destination_unavailable")) }
     }
     /// Raiz e categorias que ainda precisam de pasta.
     fn base(&self, category: &str) -> Result<(PathBuf, Vec<String>)> {

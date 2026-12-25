@@ -280,12 +280,15 @@ pub struct Guard {
 pub fn is_package(name: &str) -> bool {
     PACKAGES.contains(&names::extension(name).as_str())
 }
+/// Nome (em minúsculas) que identifica um projeto.
+fn is_marker(l: &str) -> bool {
+    l == ".git" || MARKERS.contains(&l) || [".xcodeproj", ".xcworkspace", ".sln", ".csproj"].iter().any(|x| l.ends_with(x))
+}
 /// Marcador de projeto presente numa pasta.
 pub fn project_marker(dir: &Path) -> Option<String> {
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let n = e.file_name().to_string_lossy().to_string();
-        let l = n.to_lowercase();
-        if l == ".git" || MARKERS.contains(&l.as_str()) || l.ends_with(".xcodeproj") || l.ends_with(".xcworkspace") || l.ends_with(".sln") || l.ends_with(".csproj") {
+        if is_marker(&n.to_lowercase()) {
             return Some(n);
         }
     }
@@ -420,7 +423,7 @@ impl Guard {
         if VMS.contains(&e) {
             return Some(Reason::new("virtual_machine"));
         }
-        if MARKERS.contains(&lower.as_str()) {
+        if is_marker(&lower) {
             return Some(Reason::with("project", "marker", name));
         }
         // Um pacote ainda a ser transferido pode ter um ficheiro companheiro `.part`/`.crdownload`.

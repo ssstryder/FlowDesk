@@ -138,6 +138,9 @@ impl Platform for MacOs {
     fn move_file(&self, req: &MoveRequest, hooks: &dyn Hooks) -> Result<MoveOutcome> {
         mover::move_file(req, hooks)
     }
+    fn exclusive_rename(&self, dir: &Path) -> bool {
+        std::fs::File::open(dir).is_ok_and(|d| mover::exclusive_rename(&d))
+    }
     fn remove_verified(&self, root: &Path, path: &Path, expected: Identity) -> Result<()> {
         mover::remove_verified(root, path, expected)
     }

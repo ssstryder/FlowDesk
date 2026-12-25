@@ -150,6 +150,10 @@ pub(crate) fn run_jobs(
             Ok(out) => {
                 e.watch.suppress(&out.dest);
                 complete(e, id, &out)?;
+                // O ficheiro já foi movido e registado: uma falha aqui não pode interromper o resto.
+                if let Err(x) = e.watch_placed(&out.dest) {
+                    tracing::warn!(code = %x.code, "ponto de partida da monitorização não atualizado");
+                }
                 tot.moved += 1;
                 tot.renamed += i64::from(out.renamed);
             }
@@ -227,7 +231,7 @@ fn recheck(e: &Engine, l: &Location, guard: &Guard, dest_ok: &dyn Fn(&Path) -> b
 pub(super) fn run_plan(c: &TaskCtx, l: &Location, p: &StoredPlan, kind: &str) -> Result<()> {
     let e = &c.engine;
     let guard = e.guard(l)?;
-    let dests: Vec<_> = e.destinations()?.into_iter().map(|d| std::path::PathBuf::from(d.path)).collect();
+    let dests: Vec<_> = e.destinations()?.into_iter().filter(|d| d.exists).map(|d| std::path::PathBuf::from(d.path)).collect();
     let dest_ok = |r: &Path| dests.iter().any(|d| d == r) && Guard::check_root(&*e.platform, &e.app_dirs(), r).is_ok();
     let mut jobs: Vec<(u64, Job)> = p.jobs.iter().map(|(i, j)| (*i, j.clone())).collect();
     jobs.sort_by_key(|x| x.0);

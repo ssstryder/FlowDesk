@@ -14,18 +14,19 @@ Atualizado em 2026-12-25. Só consta como verificado o que foi realmente executa
 | Distribuição assinada e Windows | Por fazer |
 
 ## Verificado por testes automáticos
-121 testes, mais tipos, lint e formatação sem avisos.
+148 testes, mais tipos, lint e formatação sem avisos.
 
 | Conjunto | Testes |
 | --- | --- |
 | Movimentação segura, incluindo dois volumes reais e disco cheio | 14 |
 | Organização, regras, destinos, anulação e recuperação após interrupção | 18 |
 | Gemini: privacidade, limites, falhas e respostas hostis | 9 |
-| Índice, duplicados, pesquisa, arquivos, relatórios, backups, monitorização | 12 |
+| Índice, duplicados, pesquisa, arquivos, relatórios, backups, monitorização | 14 |
 | Regressões da revisão de segurança | 10 |
 | Semelhantes, duração, pasta dos backups, mapa do disco e Lixo | 7 |
 | Contrato IPC: comandos, frontend e permissões coincidem | 1 |
-| Interface | 45 |
+| Discos religados, exFAT e FAT32, cópias incompletas ou adulteradas, migração interrompida | 12 |
+| Interface | 58 |
 | Ponta a ponta, na app verdadeira em português | 5 |
 
 Os de ponta a ponta fazem o onboarding, simulam, organizam 5 ficheiros, anulam, procuram semelhantes, analisam o disco, usam o painel da barra de menus e confirmam que tudo se mantém depois de o processo ser morto.
@@ -61,6 +62,7 @@ A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é vá
 - A primeira simulação do teste de ponta a ponta ignorou todos os ficheiros: tinham segundos de vida e a proteção de ficheiros em escrita funcionou.
 - O botão que mostrava um backup no Finder falhava sempre, porque a pasta dos backups não é uma localização autorizada. Tem agora um comando próprio.
 - A confirmação da limpeza aparecia solta, fora da janela da app, e podia passar despercebida. Os diálogos nativos estão agora presos à janela principal.
+- Uma auditoria a todo o código encontrou 14 falhas importantes, sem nenhuma que apagasse ficheiros. Estão corrigidas: uma migração interrompida impedia a app de abrir; o undo falhava depois de religar um disco externo; a monitorização podia mover ficheiros antigos de subpastas; uma cópia de segurança incompleta contava como boa; uma cópia adulterada podia dar acesso a pastas não autorizadas; em exFAT a falha só surgia a meio.
 
 ## Incompleto
 - `cargo audit` e fuzzing dos leitores de formatos.
@@ -69,6 +71,11 @@ A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é vá
 ## Limitações conhecidas
 - Anular devolve os ficheiros, mas deixa as pastas vazias que foram criadas.
 - Se terminares o processo à força, a recuperação acontece no arranque seguinte.
+- Volumes sem movimentação exclusiva, como exFAT, são recusados ao adicionar a pasta. Algumas partilhas de rede podem estar no mesmo caso (não testado).
+- Repor uma cópia noutro Mac deixa as localizações desativadas e os destinos indisponíveis até os voltares a escolher. O destino aparece como pasta em falta.
+- O undo é recusado se uma das pastas se tiver tornado entretanto um projeto (por exemplo, com `git init`).
+- O undo após religar um disco foi testado por simulação, não com um disco externo físico.
+- Nos editores, texto escrito num campo numérico ou de etiquetas e ainda não confirmado não conta como alteração por guardar.
 
 ## Próximos passos
 Ver [ROADMAP.md](ROADMAP.md).

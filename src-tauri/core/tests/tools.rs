@@ -225,6 +225,115 @@ fn instant_monitoring_organizes_once_and_never_loops() {
     assert!(e.has("in/fatura-pausa.pdf"));
     e.engine.stop_watcher();
 }
+/// Força a verificação periódica e dá-lhe tempo para organizar o que encontrar.
+fn rescan(e: &Env) {
+    e.engine.rescan_now();
+    std::thread::sleep(Duration::from_secs(5));
+    assert!(until(5, || e.engine.tasks.active() == 0));
+}
+#[test]
+fn periodic_rescan_leaves_existing_files_alone_but_finds_missed_ones() {
+    let e = Env::new();
+    let l = e.location();
+    e.file("in/antiga-fatura.pdf", "ja existia");
+    e.configure(&l.id, |s| {
+        s.watch.mode = "instant".into();
+        s.watch.stability_secs = 2;
+    });
+    e.engine.start_watcher();
+    assert!(until(5, || e.engine.dashboard().unwrap().monitored_locations == 1));
+    std::thread::sleep(Duration::from_millis(1500));
+    rescan(&e);
+    assert!(e.has("in/antiga-fatura.pdf"), "a verificação periódica não organiza o que já lá estava");
+
+    // Os eventos continuam a encontrar os novos, mas um só de metadados não mexe num antigo.
+    let new = e.file("in/fatura-nova.pdf", "x");
+    assert!(until(20, || !new.exists()), "{:#?}", e.tree());
+    let old = e.p("in/antiga-fatura.pdf");
+    let mut perm = old.metadata().unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut perm, 0o600);
+    std::fs::set_permissions(&old, perm).unwrap();
+    std::thread::sleep(Duration::from_secs(5));
+    assert!(old.exists(), "um evento sem alteração do conteúdo não organiza um ficheiro antigo");
+
+    // Um ficheiro que chega com a aplicação fechada não gera eventos: só a verificação o encontra.
+    e.engine.stop_watcher();
+    std::thread::sleep(Duration::from_millis(1500));
+    e.file("in/fatura-perdida.pdf", "sem evento");
+    std::thread::sleep(Duration::from_millis(1500));
+    let e = e.restart();
+    e.engine.start_watcher();
+    std::thread::sleep(Duration::from_secs(5));
+    assert!(e.has("in/fatura-perdida.pdf"), "sem evento, só a verificação periódica a pode encontrar");
+    rescan(&e);
+    assert!(e.has("in/Documentos/Finanças/Faturas/fatura-perdida.pdf"), "{:#?}", e.tree());
+    assert!(e.has("in/antiga-fatura.pdf"), "reiniciar não transforma ficheiros antigos em novos");
+
+    // O que o utilizador repõe com o undo também não volta a sair.
+    assert_eq!(e.engine.undo_last().unwrap().reverted, 1);
+    rescan(&e);
+    assert!(e.has("in/fatura-perdida.pdf"), "{:#?}", e.tree());
+
+    // Retomar depois de suspender é voltar a começar: o que chegou entretanto fica onde está.
+    e.engine.set_monitoring_paused(true).unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    e.file("in/fatura-pausa.pdf", "x");
+    std::thread::sleep(Duration::from_millis(1500));
+    e.engine.set_monitoring_paused(false).unwrap();
+    assert!(until(5, || e.engine.diagnostics("9.9").unwrap().watched_locations == 1));
+    rescan(&e);
+    assert!(e.has("in/fatura-pausa.pdf"), "{:#?}", e.tree());
+
+    // Alterar o conteúdo de um ficheiro antigo volta a contar como atividade.
+    std::fs::write(e.p("in/antiga-fatura.pdf"), "alterada").unwrap();
+    assert!(until(20, || !e.has("in/antiga-fatura.pdf")), "{:#?}", e.tree());
+    e.engine.stop_watcher();
+}
+#[test]
+fn monitoring_leaves_existing_subfolder_files_alone() {
+    let e = Env::new();
+    let l = e.location();
+    e.file("in/topo-fatura.pdf", "topo");
+    e.file("in/sub/antiga-fatura.pdf", "ja existia");
+    e.file("in/sub/funda/antiga-fatura.pdf", "ja existia");
+    let depth = |n: usize| {
+        e.configure(&l.id, |s| {
+            s.watch.mode = "instant".into();
+            s.watch.stability_secs = 2;
+            s.scan_depth = n;
+        });
+    };
+    // Um evento só de metadados e a verificação periódica: nada do que já lá estava pode sair.
+    let poke = || {
+        for f in ["in/topo-fatura.pdf", "in/sub/antiga-fatura.pdf", "in/sub/funda/antiga-fatura.pdf"] {
+            std::fs::set_permissions(e.p(f), std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+        }
+        rescan(&e);
+        for f in ["in/topo-fatura.pdf", "in/sub/antiga-fatura.pdf", "in/sub/funda/antiga-fatura.pdf"] {
+            assert!(e.has(f), "{f}: {:#?}", e.tree());
+        }
+    };
+    // Ponto de partida de uma versão anterior: só os nomes do primeiro nível, apesar de a análise ir mais fundo.
+    depth(2);
+    let m = e.p("in/topo-fatura.pdf").metadata().unwrap().modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos() as i64;
+    e.engine.db.set_setting(&format!("watch_baseline:{}", l.id), &serde_json::json!({ "topo-fatura.pdf": m })).unwrap();
+    e.engine.start_watcher();
+    assert!(until(5, || e.engine.diagnostics("9.9").unwrap().watched_locations == 1));
+    std::thread::sleep(Duration::from_millis(1500));
+    poke();
+    // Passar a ir mais fundo também não torna novo o que já lá estava.
+    depth(3);
+    std::thread::sleep(Duration::from_millis(2500));
+    poke();
+    // Um ficheiro que chega depois a uma subpasta continua a ser organizado; o undo devolve-o e fica lá.
+    let new = e.file("in/sub/funda/fatura-nova.pdf", "nova");
+    assert!(until(20, || !new.exists()), "{:#?}", e.tree());
+    assert!(until(5, || e.engine.tasks.active() == 0));
+    assert_eq!(e.engine.undo_last().unwrap().reverted, 1);
+    poke();
+    assert!(new.exists(), "{:#?}", e.tree());
+    e.engine.stop_watcher();
+}
 #[test]
 fn schedules_only_look_forward() {
     let e = Env::new();

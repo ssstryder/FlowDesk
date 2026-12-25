@@ -6,6 +6,7 @@ use crate::domain::Faults;
 use crate::errors::Result;
 use crate::organizer::StoredPlan;
 use crate::platform::Platform;
+use crate::safety::Guard;
 use crate::tasks::TaskManager;
 use crate::watcher::WatcherState;
 use parking_lot::{Mutex, RwLock};
@@ -14,6 +15,8 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+pub(crate) const UNCONFIRMED_KEY: &str = "unconfirmed_roots";
 
 /// Saída de eventos para a interface e para as notificações nativas.
 pub trait Sink: Send + Sync {
@@ -136,12 +139,31 @@ impl Engine {
         v.extend(self.custom_backup_dir());
         v
     }
-    /// Raízes em que o utilizador autorizou a FlowDesk a trabalhar.
-    pub fn roots(&self) -> Result<Vec<PathBuf>> {
+    /// Localizações e destinos registados, mesmo os que não dão acesso a nada.
+    pub(crate) fn stored_roots(&self) -> Result<Vec<PathBuf>> {
         let c = self.db.lock();
         let mut q = c.prepare("SELECT path FROM locations UNION SELECT path FROM authorized_destinations")?;
         let v = q.query_map([], |r| r.get::<_, String>(0).map(PathBuf::from))?.collect::<rusqlite::Result<_>>()?;
         Ok(v)
+    }
+    /// Raízes em que o utilizador autorizou a FlowDesk a trabalhar.
+    pub fn roots(&self) -> Result<Vec<PathBuf>> {
+        let (waiting, dirs) = (self.unconfirmed()?, self.app_dirs());
+        let ok = |p: &PathBuf| !waiting.iter().any(|w| Path::new(w) == p) && Guard::check_root(&*self.platform, &dirs, p).is_ok();
+        Ok(self.stored_roots()?.into_iter().filter(ok).collect())
+    }
+    /// Pastas que vieram de um backup reposto sem estarem antes autorizadas neste Mac: esperam pelo utilizador.
+    pub(crate) fn unconfirmed(&self) -> Result<Vec<String>> {
+        Ok(self.db.get_setting(UNCONFIRMED_KEY)?.unwrap_or_default())
+    }
+    /// O utilizador voltou a escolher ou a ativar a pasta.
+    pub(crate) fn confirm_root(&self, path: &str) -> Result<()> {
+        let mut v = self.unconfirmed()?;
+        if v.iter().any(|p| p == path) {
+            v.retain(|p| p != path);
+            self.db.set_setting(UNCONFIRMED_KEY, &v)?;
+        }
+        Ok(())
     }
     /// Valida um caminho vindo da interface.
     pub fn authorize(&self, path: &str) -> Result<PathBuf> {

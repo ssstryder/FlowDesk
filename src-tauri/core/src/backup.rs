@@ -4,7 +4,7 @@ use crate::database;
 use crate::domain::*;
 use crate::engine::Engine;
 use crate::errors::{AppError, Result, err};
-use rusqlite::{Connection, OpenFlags, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -90,7 +90,7 @@ impl Engine {
         [Some(inside), custom].into_iter().flatten().find(|p| p.symlink_metadata().is_ok_and(|m| m.is_file())).ok_or_else(|| AppError::code("not_found"))
     }
     pub fn backup_now(&self, kind: &str) -> Result<BackupInfo> {
-        let id = format!("{}-{kind}", chrono::Utc::now().format("%Y%m%dT%H%M%S%3f"));
+        let id = format!("{}-{kind}", stamp(chrono::Utc::now()));
         // As cópias de segurança internas (antes de restaurar, importar ou limpar) nunca dependem de um disco externo.
         let dir = match self.custom_backup_dir() {
             Some(d) if kind == "manual" || kind == "auto" => match real_dir(&d) {
@@ -103,6 +103,7 @@ impl Engine {
             },
             _ => self.backup_dir(),
         };
+        clean_partials(&dir);
         let p = dir.join(format!("{id}.db"));
         self.db.backup_to(&p)?;
         let i = inspect(&p)?;
@@ -140,14 +141,14 @@ impl Engine {
             return Err(AppError::code("backup_invalid"));
         }
         self.backup_now("prerestore")?;
-        let folder: Option<String> = self.db.get_setting("backup_dir")?;
-        self.db.restore_from(&p)?;
-        // A pasta de backups é uma escolha deste Mac, não faz parte do que se repõe.
-        match folder {
-            Some(f) => self.db.set_setting("backup_dir", &f)?,
-            None => drop(self.db.lock().execute("DELETE FROM app_settings WHERE key='backup_dir'", [])?),
-        }
-        self.db.set_setting("monitoring_paused", &true)?;
+        let trust = Trust {
+            folder: self.db.get_setting("backup_dir")?,
+            ai: self.settings().ai,
+            locations: self.locations()?.into_iter().map(|l| (l.path, l.settings.ai_allowed)).collect(),
+            destinations: self.destinations()?.into_iter().map(|d| d.path).collect(),
+            unconfirmed: self.unconfirmed()?,
+        };
+        self.db.restore_from(&p, &self.data_dir.join("tmp").join(format!("{}.db", new_id())), |c| trust.keep(c))?;
         self.seed_catalog()?;
         self.reload_settings()?;
         crate::recovery::reconcile(self)?;
@@ -159,24 +160,50 @@ impl Engine {
             self.changed(x);
         }
     }
-    pub(crate) fn scheduled_backup(&self) -> Result<()> {
+    pub fn scheduled_backup(&self) -> Result<()> {
         let s = self.settings().data;
         let days = match s.backup_frequency.as_str() {
             "daily" => 1,
             "weekly" => 7,
             _ => return Ok(()),
         };
-        let all = self.backups()?;
-        let auto: Vec<_> = all.iter().filter(|b| b.automatic).collect();
-        if auto.first().is_some_and(|b| b.created_at > fmt_time(chrono::Utc::now() - chrono::Duration::days(days))) {
+        // Corre a cada minuto: decide só pelo nome, sem abrir nem verificar os backups.
+        let auto = self.auto_backups();
+        let (now, limit) = (chrono::Utc::now(), chrono::Utc::now() - chrono::Duration::days(days));
+        if auto.iter().any(|id| (stamp(limit)..=stamp(now)).contains(&id[..18].to_string())) {
             return Ok(());
         }
-        self.backup_now("auto")?;
+        let mut failed = self.watch.backup_failed.lock();
+        if failed.is_some_and(|t| t.elapsed() < BACKUP_RETRY) {
+            return Ok(());
+        }
+        if let Err(x) = self.backup_now("auto") {
+            tracing::warn!(code = %x.code, detail = %x.message, "cópia de segurança automática");
+            // Avisa uma vez; as tentativas seguintes são silenciosas até voltar a haver um backup.
+            if failed.replace(std::time::Instant::now()).is_none() {
+                let name = if self.portuguese() { "Cópias de segurança" } else { "Backups" };
+                self.notify("error", "error", &[("location", name.into()), ("reason", x.code)], None, Some("/settings"));
+            }
+            return Ok(());
+        }
+        *failed = None;
         // A retenção só se aplica a backups automáticos.
         for old in auto.iter().skip(s.backup_retention.saturating_sub(1)) {
-            self.delete_backup(&old.id)?;
+            self.delete_backup(old)?;
         }
         Ok(())
+    }
+    /// Backups automáticos completos, do mais recente para o mais antigo.
+    fn auto_backups(&self) -> Vec<String> {
+        let dirs = [Some(self.backup_dir()), self.custom_backup_dir().filter(|d| real_dir(d))];
+        let files = dirs.into_iter().flatten().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten().map(|f| f.path());
+        let mut v: Vec<String> = files
+            .filter(|p| p.extension().is_some_and(|x| x == "db") && whole(p))
+            .filter_map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
+            .filter(|id| ours(id) && id.ends_with("-auto"))
+            .collect();
+        v.sort_by(|a, b| b.cmp(a));
+        v
     }
 
     pub fn export_config(&self) -> Result<Vec<u8>> {
@@ -392,14 +419,90 @@ impl Engine {
         Ok(())
     }
 }
+/// O que o utilizador autorizou neste Mac. Um backup pode ter sido alterado e não o pode mudar.
+struct Trust {
+    folder: Option<String>,
+    ai: crate::config::Ai,
+    /// Caminho e permissão para usar a Gemini.
+    locations: Vec<(String, bool)>,
+    destinations: Vec<String>,
+    unconfirmed: Vec<String>,
+}
+impl Trust {
+    fn keep(&self, c: &Connection) -> Result<()> {
+        let set = |k: &str, v: String| c.execute("INSERT INTO app_settings VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![k, v]);
+        // A pasta de backups é uma escolha deste Mac, não faz parte do que se repõe.
+        c.execute("DELETE FROM app_settings WHERE key='backup_dir'", [])?;
+        if let Some(f) = &self.folder {
+            set("backup_dir", serde_json::to_string(f)?)?;
+        }
+        set("monitoring_paused", "true".into())?;
+        let old: Option<String> = c.query_row("SELECT value FROM app_settings WHERE key='settings'", [], |r| r.get(0)).optional()?;
+        let mut s: Settings = old.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        s.ai = self.ai.clone();
+        set("settings", serde_json::to_string(&s)?)?;
+
+        let known = |p: &String| !self.unconfirmed.contains(p);
+        let mut waiting = vec![];
+        let rows: Vec<(String, String, String)> = c
+            .prepare("SELECT l.id,l.path,s.value FROM locations l JOIN location_settings s ON s.location_id=l.id")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, path, value) in rows {
+            let mut s: LocationSettings = serde_json::from_str(&value).unwrap_or_default();
+            match self.locations.iter().find(|(p, _)| *p == path).filter(|_| known(&path)) {
+                Some((_, ai)) => s.ai_allowed = *ai,
+                None => {
+                    s.watch.mode = "off".into();
+                    c.execute("UPDATE locations SET enabled=0 WHERE id=?1", [&id])?;
+                    waiting.push(path);
+                }
+            }
+            c.execute("UPDATE location_settings SET value=?2 WHERE location_id=?1", params![id, serde_json::to_string(&s)?])?;
+        }
+        let dests: Vec<String> = c.prepare("SELECT path FROM authorized_destinations")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        waiting.extend(dests.into_iter().filter(|p| !(self.destinations.contains(p) && known(p))));
+        set(crate::engine::UNCONFIRMED_KEY, serde_json::to_string(&waiting)?)?;
+        Ok(())
+    }
+}
+/// Espera entre tentativas depois de uma cópia automática falhar.
+const BACKUP_RETRY: std::time::Duration = std::time::Duration::from_secs(3600);
+fn stamp(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.format("%Y%m%dT%H%M%S%3f").to_string()
+}
+/// O ficheiro tem o tamanho que o cabeçalho SQLite declara. Deteta cópias interrompidas sem as ler por inteiro.
+fn whole(p: &Path) -> bool {
+    use std::io::Read;
+    let mut h = [0u8; 32];
+    let Ok(len) = std::fs::File::open(p).and_then(|mut f| f.read_exact(&mut h).and_then(|()| f.metadata())).map(|m| m.len()) else { return false };
+    let page = match u16::from_be_bytes([h[16], h[17]]) {
+        1 => 65_536,
+        n => u64::from(n),
+    };
+    h.starts_with(b"SQLite format 3\0") && page * u64::from(u32::from_be_bytes([h[28], h[29], h[30], h[31]])) == len
+}
+/// Cópias que uma falha de energia deixou a meio. As recentes podem ainda estar a ser escritas.
+fn clean_partials(dir: &Path) {
+    for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let n = f.file_name().to_string_lossy().to_string();
+        let mine = n.strip_suffix(database::PARTIAL).and_then(|n| n.strip_suffix(".db")).is_some_and(named);
+        let old = f.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a.as_secs() > 86_400);
+        if mine && old {
+            let _ = std::fs::remove_file(f.path());
+        }
+    }
+}
 const BACKUP_FOLDER: &str = "FlowDesk Backups";
 fn real_dir(p: &Path) -> bool {
     p.symlink_metadata().is_ok_and(|m| m.is_dir())
 }
-/// `20261225T101112345-auto`
+/// `20261225T101112345-…`
+fn named(id: &str) -> bool {
+    id.split_once('-').is_some_and(|(d, _)| d.len() == 18 && d.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'T' } else { b.is_ascii_digit() }))
+}
 fn ours(id: &str) -> bool {
-    id.split_once('-')
-        .is_some_and(|(d, k)| d.len() == 18 && d.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'T' } else { b.is_ascii_digit() }) && matches!(k, "manual" | "auto"))
+    named(id) && (id.ends_with("-manual") || id.ends_with("-auto")) && id.matches('-').count() == 1
 }
 fn input(r: Rule) -> RuleInput {
     RuleInput {

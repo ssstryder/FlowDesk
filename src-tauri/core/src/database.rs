@@ -42,19 +42,65 @@ fn migrate(c: &mut Connection) -> Result<()> {
     Ok(())
 }
 
+/// Nome temporário de uma cópia ainda por confirmar. Nunca termina em `.db`.
+pub(crate) const PARTIAL: &str = ".partial";
+/// Cópia consistente para um ficheiro novo: só recebe o nome final depois de completa e validada.
+fn vacuum_into(c: &Mutex<Connection>, dest: &Path) -> Result<()> {
+    if dest.symlink_metadata().is_ok() {
+        return err("destination_exists", "backup já existe");
+    }
+    let mut tmp = dest.as_os_str().to_owned();
+    tmp.push(PARTIAL);
+    let tmp = PathBuf::from(tmp);
+    let copy = || -> Result<()> {
+        // Reserva o nome em modo exclusivo; o SQLite aceita um ficheiro vazio.
+        std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        let done = c.lock().execute("VACUUM INTO ?1", [tmp.to_string_lossy()]);
+        done.map_err(|e| if e.sqlite_error_code() == Some(rusqlite::ErrorCode::DiskFull) { AppError::new("no_space", e) } else { e.into() })?;
+        // O VACUUM INTO não garante que a cópia já está em disco.
+        std::fs::File::open(&tmp)?.sync_all()?;
+        if !Connection::open_with_flags(&tmp, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).is_ok_and(|c| integrity_ok(&c)) {
+            return Err(AppError::code("backup_invalid"));
+        }
+        rename_new(&tmp, dest)
+    };
+    copy().inspect_err(|e| {
+        if !e.is("destination_exists") {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    })
+}
+fn rename_new(from: &Path, to: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use rustix::fs::{CWD, RenameFlags, renameat_with};
+        use rustix::io::Errno;
+        match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+            // exFAT e alguns discos de rede não têm `rename` exclusivo: resta confirmar antes que o nome está livre.
+            Err(Errno::NOTSUP | Errno::INVAL | Errno::NOSYS) => {}
+            r => return Ok(r?),
+        }
+    }
+    if to.symlink_metadata().is_ok() {
+        return err("destination_exists", "backup já existe");
+    }
+    Ok(std::fs::rename(from, to)?)
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
-        let mut c = Connection::open(path)?;
+        let c = Connection::open(path)?;
         c.busy_timeout(Duration::from_secs(5))?;
         // FULL: o registo de intenção tem de estar em disco antes de o ficheiro ser movido.
         c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA fullfsync=OFF; PRAGMA temp_store=MEMORY;")?;
         let v = version_of(&c)?;
+        let c = Mutex::new(c);
         if v > 0 && v < schema_version() {
-            let bak = path.with_extension(format!("pre-migration-v{v}.db"));
-            c.execute("VACUUM INTO ?1", [bak.to_string_lossy()])?;
+            // Nome único: uma cópia deixada por um arranque interrompido não pode impedir os seguintes.
+            vacuum_into(&c, &path.with_extension(format!("pre-migration-v{v}-{}.db", chrono::Utc::now().format("%Y%m%dT%H%M%S%3f"))))?;
         }
-        migrate(&mut c)?;
-        Ok(Self { conn: Mutex::new(c), path: path.into() })
+        migrate(&mut c.lock())?;
+        Ok(Self { conn: c, path: path.into() })
     }
     pub fn lock(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock()
@@ -76,22 +122,28 @@ impl Db {
     }
     /// Cópia consistente para um ficheiro novo.
     pub fn backup_to(&self, dest: &Path) -> Result<()> {
-        if dest.exists() {
-            return err("destination_exists", "backup já existe");
-        }
-        self.lock().execute("VACUUM INTO ?1", [dest.to_string_lossy()])?;
-        Ok(())
+        vacuum_into(&self.conn, dest)
     }
-    /// Substitui o conteúdo pelo de um backup já validado e aplica migrations em falta.
-    pub fn restore_from(&self, src: &Path) -> Result<()> {
+    /// Substitui o conteúdo pelo de um backup já validado, com as migrations em falta e os ajustes de `prepare`.
+    /// Tudo é feito primeiro em `tmp`: a base de dados em uso nunca chega a ter o conteúdo por ajustar.
+    pub fn restore_from(&self, src: &Path, tmp: &Path, prepare: impl FnOnce(&Connection) -> Result<()>) -> Result<()> {
         let from = Connection::open_with_flags(src, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let v = version_of(&from)?;
         if v == 0 || v > schema_version() || !integrity_ok(&from) {
             return Err(AppError::code("backup_invalid"));
         }
-        let mut c = self.lock();
-        rusqlite::backup::Backup::new(&from, &mut c)?.run_to_completion(512, Duration::from_millis(1), None)?;
-        c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
-        migrate(&mut c)
+        let run = || -> Result<()> {
+            let mut t = Connection::open(tmp)?;
+            rusqlite::backup::Backup::new(&from, &mut t)?.run_to_completion(512, Duration::ZERO, None)?;
+            t.execute_batch("PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON;")?;
+            migrate(&mut t)?;
+            prepare(&t)?;
+            let mut c = self.lock();
+            rusqlite::backup::Backup::new(&t, &mut c)?.run_to_completion(512, Duration::from_millis(1), None)?;
+            Ok(c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?)
+        };
+        let r = run();
+        let _ = std::fs::remove_file(tmp);
+        r
     }
 }

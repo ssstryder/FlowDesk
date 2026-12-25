@@ -95,8 +95,8 @@ fn discover(c: &TaskCtx, guard: &Guard, base: &Path, depth: usize, skip: &dyn Fn
 /// Este ficheiro foi devolvido a este sítio (undo ou à mão) depois de a FlowDesk o ter movido.
 fn was_returned(e: &Engine, path: &Path, m: &FsMeta) -> Result<bool> {
     Ok(e.db.lock().query_row(
-        "SELECT EXISTS(SELECT 1 FROM file_operations WHERE source_path=?1 AND ino=?2 AND dev=?3 AND state IN ('completed','reverted') AND reverts_op_id IS NULL)",
-        params![path.to_string_lossy(), m.ino as i64, m.dev as i64],
+        "SELECT EXISTS(SELECT 1 FROM file_operations WHERE source_path=?1 AND ino=?2 AND (dev=?3 OR (size=?4 AND mtime_ns=?5)) AND state IN ('completed','reverted') AND reverts_op_id IS NULL)",
+        params![path.to_string_lossy(), m.ino as i64, m.dev as i64, m.size as i64, m.mtime_ns],
         |r| r.get(0),
     )?)
 }
@@ -120,6 +120,18 @@ fn item(id: u64, f: &Path, size: u64, status: &str, reason: Reason) -> PlanItem 
     }
 }
 
+/// Pastas de organização da própria FlowDesk, em que a análise não volta a entrar.
+pub(crate) fn own_folders(e: &Engine, root: &Path) -> Result<impl Fn(&Path) -> bool + use<>> {
+    let top = top_level_names(&e.categories()?);
+    let managed: HashSet<PathBuf> = {
+        let db = e.db.lock();
+        let mut q = db.prepare("SELECT path FROM managed_folders")?;
+        q.query_map([], |r| r.get::<_, String>(0).map(PathBuf::from))?.collect::<rusqlite::Result<_>>()?
+    };
+    let root = root.to_path_buf();
+    Ok(move |p: &Path| managed.contains(p) || (p.parent() == Some(&root) && top.contains(&names::fold_loose(&p.file_name().unwrap_or_default().to_string_lossy()))))
+}
+
 pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     let e = &c.engine;
     let s = e.settings();
@@ -127,15 +139,8 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     let fingerprint = e.fingerprint(&loc.id)?;
     let guard = e.guard(loc)?;
     let mut res = Resolver::new(e, loc)?;
-    let cats = e.categories()?;
     let compiled = rules::compile_all(e.rules()?, &loc.id)?;
     let classifier = e.classifier()?;
-    let top = top_level_names(&cats);
-    let managed: HashSet<PathBuf> = {
-        let db = e.db.lock();
-        let mut q = db.prepare("SELECT path FROM managed_folders")?;
-        q.query_map([], |r| r.get::<_, String>(0).map(PathBuf::from))?.collect::<rusqlite::Result<_>>()?
-    };
     let root = PathBuf::from(&loc.path);
     let (source_root, base, depth) = if o.unknown_only {
         let Some(t) = res.unknown_dir() else { return err("not_found", "não há ficheiros por organizar") };
@@ -145,7 +150,7 @@ pub fn build(c: &TaskCtx, loc: &Location, o: &Options) -> Result<StoredPlan> {
     };
 
     c.stage("scanning", None);
-    let skip = |p: &Path| managed.contains(p) || (p.parent() == Some(&root) && top.contains(&names::fold_loose(&p.file_name().unwrap_or_default().to_string_lossy())));
+    let skip = own_folders(e, &root)?;
     let found = discover(c, &guard, &base, depth, &skip, o.only.as_ref())?;
 
     c.stage("classifying", Some(found.len() as u64));

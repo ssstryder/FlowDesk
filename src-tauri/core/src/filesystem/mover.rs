@@ -53,7 +53,7 @@ pub struct MoveOutcome {
 const MAX_ATTEMPTS: u32 = 10_000;
 
 #[cfg(unix)]
-pub use imp::{move_file, remove_verified};
+pub use imp::{exclusive_rename, move_file, remove_verified};
 
 #[cfg(unix)]
 mod imp {
@@ -101,6 +101,36 @@ mod imp {
         }
         Ok(fd)
     }
+    /// O volume garante `rename` sem substituir? Só pergunta ao sistema: não escreve nada.
+    #[cfg(target_vendor = "apple")]
+    pub fn exclusive_rename(dir: impl AsFd) -> bool {
+        use std::os::fd::AsRawFd;
+        #[repr(C, packed(4))]
+        struct Reply {
+            len: u32,
+            caps: libc::vol_capabilities_attr_t,
+        }
+        // SAFETY: estruturas só com inteiros, para as quais zero é um valor válido.
+        let (mut ask, mut got): (libc::attrlist, Reply) = unsafe { (std::mem::zeroed(), std::mem::zeroed()) };
+        ask.bitmapcount = libc::ATTR_BIT_MAP_COUNT;
+        ask.volattr = libc::ATTR_VOL_INFO | libc::ATTR_VOL_CAPABILITIES;
+        // SAFETY: descritor válido durante a chamada e tamanho igual ao do buffer.
+        let r = unsafe { libc::fgetattrlist(dir.as_fd().as_raw_fd(), (&raw mut ask).cast(), (&raw mut got).cast(), size_of::<Reply>(), 0) };
+        let (caps, valid) = (got.caps.capabilities[libc::VOL_CAPABILITIES_INTERFACES], got.caps.valid[libc::VOL_CAPABILITIES_INTERFACES]);
+        // Sem resposta, decide o próprio `rename`, que falha sem substituir nada.
+        if r != 0 || valid & libc::VOL_CAP_INT_RENAME_EXCL == 0 || caps & libc::VOL_CAP_INT_RENAME_EXCL != 0 {
+            return true;
+        }
+        // O FAT32 não o anuncia, mas cumpre-o.
+        rustix::fs::fstatfs(dir).is_ok_and(|s| s.f_fstypename.iter().take_while(|c| **c != 0).map(|c| *c as u8).eq(*b"msdos"))
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    pub fn exclusive_rename(_: impl AsFd) -> bool {
+        true
+    }
+    fn need_exclusive(dir: &OwnedFd) -> Result<()> {
+        if exclusive_rename(dir) { Ok(()) } else { err("volume_unsupported", "o volume não garante movimentação sem substituição") }
+    }
     fn stat(dir: &OwnedFd, name: &OsStr) -> Result<Stat> {
         Ok(rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)?)
     }
@@ -132,6 +162,8 @@ mod imp {
         let sdir = open_beneath(&req.source_root, src_dir, None)?;
         let st = stat(&sdir, src_name)?;
         check(&st, req.expected)?;
+        // Antes de criar pastas ou copiar o que quer que seja.
+        need_exclusive(&open_beneath(&req.dest_root, &req.dest_root, None)?)?;
         let ddir = open_beneath(&req.dest_root, &req.dest_dir, Some(hooks))?;
         let same_volume = rustix::fs::fstat(&ddir)?.st_dev == st.st_dev;
         if same_volume && !req.force_copy { rename_in_volume(req, hooks, &sdir, src_name, &ddir) } else { copy_across(req, hooks, &sdir, src_name, &ddir) }
@@ -168,8 +200,10 @@ mod imp {
             hooks.verifying()?;
             hooks.checkpoint(Point::BeforeVerify)?;
             let got = identity(&stat(ddir, OsStr::new(&name))?);
+            // No FAT32, um ficheiro vazio muda de inode ao mudar de sítio.
+            let empty = got.size == 0 && Identity { ino: req.expected.ino, ..got } == req.expected;
             // Alguém trocou o ficheiro entre a verificação e o rename.
-            if (got.dev, got.ino) != (req.expected.dev, req.expected.ino) { err("file_changed", "o ficheiro foi trocado durante a movimentação") } else { Ok(got) }
+            if (got.dev, got.ino) != (req.expected.dev, req.expected.ino) && !empty { err("file_changed", "o ficheiro foi trocado durante a movimentação") } else { Ok(got) }
         };
         let got = match verify() {
             Ok(g) => g,
@@ -187,6 +221,7 @@ mod imp {
     }
 
     fn copy_across(req: &MoveRequest, hooks: &dyn Hooks, sdir: &OwnedFd, src_name: &OsStr, ddir: &OwnedFd) -> Result<MoveOutcome> {
+        need_exclusive(ddir)?;
         let vfs = rustix::fs::fstatvfs(ddir)?;
         let free = vfs.f_bavail * vfs.f_frsize;
         if free < req.expected.size.saturating_add(16 << 20) {

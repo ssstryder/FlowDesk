@@ -406,7 +406,7 @@ impl Engine {
     fn space_limits(&self) -> Result<Limits> {
         // As pastas internas vêm primeiro: nelas nada se toca; das localizações só se protege a própria pasta.
         let mut keep = vec![self.data_dir.clone(), self.log_dir.clone(), self.custom_backup_dir().unwrap_or_else(|| self.data_dir.clone())];
-        keep.extend(self.roots()?);
+        keep.extend(self.stored_roots()?);
         Ok(Limits { home: self.platform.home().and_then(|h| std::fs::canonicalize(h).ok()), keep })
     }
     /// `home` ou `disk`; uma pasta concreta só chega aqui através do seletor nativo.
