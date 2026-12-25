@@ -4,7 +4,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "src-tauri", "coverage", "node_modules", "docs", "scripts"] },
+  { ignores: ["dist", "src-tauri", "coverage", "node_modules", "docs", "scripts", "website"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,

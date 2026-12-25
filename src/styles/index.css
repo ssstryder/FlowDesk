@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The website is a separate project; its classes must not end up in the app. */
+@source not "../../website";
 @import "./tokens.css";
 
 @theme inline {

@@ -1,0 +1,298 @@
+{
+  "app": [
+    {
+      "name": "@dnd-kit/core",
+      "version": "6.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "@dnd-kit/sortable",
+      "version": "10.0.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@dnd-kit/utilities",
+      "version": "3.2.2",
+      "license": "MIT"
+    },
+    {
+      "name": "@tanstack/react-query",
+      "version": "5.108.9",
+      "license": "MIT"
+    },
+    {
+      "name": "@tanstack/react-virtual",
+      "version": "3.15.4",
+      "license": "MIT"
+    },
+    {
+      "name": "@tauri-apps/api",
+      "version": "2.13.0",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "i18next",
+      "version": "27.2.16",
+      "license": "MIT"
+    },
+    {
+      "name": "lucide-react",
+      "version": "1.96.0",
+      "license": "ISC"
+    },
+    {
+      "name": "motion",
+      "version": "15.0.3",
+      "license": "MIT"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "react-i18next",
+      "version": "18.0.4",
+      "license": "MIT"
+    },
+    {
+      "name": "react-router",
+      "version": "8.5.5",
+      "license": "MIT"
+    },
+    {
+      "name": "recharts",
+      "version": "3.11.3",
+      "license": "MIT"
+    },
+    {
+      "name": "zustand",
+      "version": "5.1.1",
+      "license": "MIT"
+    }
+  ],
+  "core": [
+    {
+      "name": "base64",
+      "version": "0.22.1",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "blake3",
+      "version": "1.8.9",
+      "license": "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception"
+    },
+    {
+      "name": "chrono",
+      "version": "0.4.46",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "csv",
+      "version": "1.4.0",
+      "license": "Unlicense/MIT"
+    },
+    {
+      "name": "fastrand",
+      "version": "2.5.0",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "flate2",
+      "version": "1.1.11",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "infer",
+      "version": "0.22.0",
+      "license": "MIT"
+    },
+    {
+      "name": "kamadak-exif",
+      "version": "0.6.2",
+      "license": "BSD-2-Clause"
+    },
+    {
+      "name": "libc",
+      "version": "0.2.192",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "lopdf",
+      "version": "0.48.0",
+      "license": "MIT"
+    },
+    {
+      "name": "notify",
+      "version": "9.0.1",
+      "license": "CC0-1.0"
+    },
+    {
+      "name": "parking_lot",
+      "version": "0.12.5",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "regex",
+      "version": "1.13.2",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "reqwest",
+      "version": "0.13.5",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "rusqlite",
+      "version": "0.44.0",
+      "license": "MIT"
+    },
+    {
+      "name": "rustix",
+      "version": "1.1.7",
+      "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+    },
+    {
+      "name": "security-framework",
+      "version": "3.7.0",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.230",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.157",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "sevenz-rust2",
+      "version": "0.30.0",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "tar",
+      "version": "0.4.47",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "tauri",
+      "version": "2.13.1",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "tauri-plugin-autostart",
+      "version": "2.7.0",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "tauri-plugin-dialog",
+      "version": "2.9.0",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "tauri-plugin-notification",
+      "version": "2.8.1",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "tauri-plugin-single-instance",
+      "version": "2.5.5",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "thiserror",
+      "version": "2.0.24",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "tracing",
+      "version": "0.1.45",
+      "license": "MIT"
+    },
+    {
+      "name": "tracing-appender",
+      "version": "0.2.6",
+      "license": "MIT"
+    },
+    {
+      "name": "tracing-subscriber",
+      "version": "0.3.24",
+      "license": "MIT"
+    },
+    {
+      "name": "unicode-normalization",
+      "version": "0.1.26",
+      "license": "(MIT OR Apache-2.0) AND Unicode-3.0"
+    },
+    {
+      "name": "uuid",
+      "version": "1.30.0",
+      "license": "Apache-2.0 OR MIT"
+    },
+    {
+      "name": "xattr",
+      "version": "1.7.0",
+      "license": "MIT OR Apache-2.0"
+    },
+    {
+      "name": "zip",
+      "version": "9.10.1",
+      "license": "MIT"
+    }
+  ],
+  "site": [
+    {
+      "name": "clsx",
+      "version": "2.1.1",
+      "license": "MIT"
+    },
+    {
+      "name": "geist",
+      "version": "1.10.0",
+      "license": "OFL-1.1"
+    },
+    {
+      "name": "lucide-react",
+      "version": "1.96.0",
+      "license": "ISC"
+    },
+    {
+      "name": "marked",
+      "version": "18.4.4",
+      "license": "MIT"
+    },
+    {
+      "name": "motion",
+      "version": "15.0.3",
+      "license": "MIT"
+    },
+    {
+      "name": "next",
+      "version": "16.5.3",
+      "license": "MIT"
+    },
+    {
+      "name": "next-intl",
+      "version": "4.17.5",
+      "license": "MIT"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT"
+    }
+  ]
+}

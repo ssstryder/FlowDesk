@@ -1,0 +1,832 @@
+{
+  "meta": {
+    "title": "FlowDesk — Organização inteligente de ficheiros para macOS",
+    "description": "Organiza ficheiros automaticamente, encontra duplicados, analisa o armazenamento e dá clareza ao teu Mac com a FlowDesk.",
+    "ogAlt": "FlowDesk. Os teus ficheiros. Em perfeita ordem."
+  },
+  "common": {
+    "skip": "Saltar para o conteúdo",
+    "backHome": "Voltar ao início",
+    "download": "Descarregar para macOS",
+    "earlyAccess": "Pedir acesso antecipado",
+    "tryDemo": "Experimentar a demo",
+    "availability": "Disponibilidade",
+    "fictional": "Dados fictícios",
+    "undo": "Anular",
+    "replay": "Repetir",
+    "reset": "Repor demo",
+    "language": "Idioma",
+    "theme": "Tema",
+    "lang": {
+      "en": "English",
+      "pt-PT": "Português"
+    },
+    "themes": {
+      "dark": "Escuro",
+      "light": "Claro",
+      "system": "Sistema"
+    },
+    "themeNow": "Tema: {current}. Mudar para {next}",
+    "files": "{count, plural, one {# ficheiro} other {# ficheiros}}"
+  },
+  "nav": {
+    "label": "Principal",
+    "features": "Funcionalidades",
+    "how": "Como funciona",
+    "security": "Segurança",
+    "changelog": "Alterações",
+    "faq": "Perguntas",
+    "open": "Abrir menu",
+    "close": "Fechar menu",
+    "home": "Início da FlowDesk"
+  },
+  "cat": {
+    "documents": "Documentos",
+    "invoices": "Faturas",
+    "work": "Trabalho",
+    "university": "Faculdade",
+    "presentations": "Apresentações",
+    "photos": "Fotografias",
+    "screenshots": "Screenshots",
+    "videos": "Vídeos",
+    "archives": "Arquivos",
+    "installers": "Instaladores",
+    "code": "Programação",
+    "unknown": "Por organizar",
+    "images": "Imagens",
+    "finance": "Finanças",
+    "other": "Outros"
+  },
+  "hero": {
+    "badge": "Organização inteligente de ficheiros para macOS",
+    "line1": "Os teus ficheiros.",
+    "line2": "Em perfeita ordem.",
+    "sub": "A FlowDesk organiza os teus ficheiros automaticamente, percebe o teu espaço de trabalho digital e dá clareza ao teu Mac, com automatização inteligente e IA opcional.",
+    "secondary": "Ver como funciona",
+    "micro": "Feita para macOS. Pensada para dar clareza.",
+    "shotAlt": "O dashboard da FlowDesk: ficheiros analisados e organizados, atividade ao longo do tempo, espaço por categoria e operações recentes."
+  },
+  "showcase": {
+    "title": "Uma janela.\nO panorama completo.",
+    "sub": "Esta é a interface real da app, captada num browser com ficheiros fictícios. Escolhe uma vista e explora.",
+    "tabs": "Vistas da app",
+    "views": {
+      "dashboard": {
+        "name": "Painel",
+        "text": "O que foi organizado, o que precisa de ti e para onde vai o teu espaço. Cada widget pode ser movido, redimensionado ou escondido."
+      },
+      "organizer": {
+        "name": "Organizar",
+        "text": "Cada organização pode começar por uma simulação. Vês cada destino, e o motivo, antes de um único ficheiro se mover."
+      },
+      "storage": {
+        "name": "Armazenamento",
+        "text": "Explora as pastas por tamanho e vê o espaço por categoria, extensão ou localização."
+      },
+      "duplicates": {
+        "name": "Duplicados",
+        "text": "Os ficheiros são comparados pelo conteúdo, não pelo nome. A FlowDesk mostra as cópias e tu decides o que fica."
+      },
+      "automation": {
+        "name": "Automatização",
+        "text": "Cada localização tem o seu horário, ou nenhum. A monitorização funciona com a FlowDesk aberta, mesmo que só na barra de menus."
+      },
+      "history": {
+        "name": "Histórico",
+        "text": "Cada organização fica registada com origem e destino, e pode ser anulada a partir daqui."
+      }
+    }
+  },
+  "chaos": {
+    "title": "Do caos à clareza.",
+    "sub": "Dez ficheiros para os quais ninguém teve tempo. Carrega em Organizar e vê para onde vão.",
+    "organize": "Organizar",
+    "stage": "Uma pasta Transferências desarrumada com dez ficheiros fictícios",
+    "ready": "10 ficheiros sem casa",
+    "working": "A organizar",
+    "done": "Está tudo no lugar. 10 ficheiros em 9 pastas.",
+    "undone": "Anulado. Cada ficheiro voltou para onde estava.",
+    "progress": "{done} de {total} ficheiros",
+    "folders": {
+      "invoices": "Faturas",
+      "reports": "Relatórios",
+      "presentations": "Apresentações",
+      "documents": "Documentos",
+      "photos": "Fotografias",
+      "screenshots": "Screenshots",
+      "videos": "Vídeos",
+      "archives": "Arquivos",
+      "installers": "Instaladores"
+    }
+  },
+  "how": {
+    "title": "Um espaço mais limpo em três passos simples.",
+    "steps": {
+      "choose": {
+        "title": "Escolhe uma localização",
+        "text": "Escolhe o Ambiente de trabalho, as Transferências, os Documentos ou qualquer pasta que queiras organizar. A FlowDesk só trabalha onde lhe dás permissão."
+      },
+      "understand": {
+        "title": "Deixa a FlowDesk perceber os teus ficheiros",
+        "text": "A FlowDesk analisa tipos, nomes, metadados e contexto para encontrar o lugar certo para cada coisa."
+      },
+      "enjoy": {
+        "title": "Aproveita a clareza",
+        "text": "Os ficheiros ficam em pastas com sentido, com cada operação registada e reversível sempre que possível."
+      }
+    },
+    "ui": {
+      "pick": "Adicionar localização",
+      "desktop": "Ambiente de trabalho",
+      "downloads": "Transferências",
+      "documents": "Documentos",
+      "other": "Outra pasta",
+      "add": "Adicionar",
+      "signals": {
+        "type": "Tipo",
+        "name": "Nome",
+        "metadata": "Metadados",
+        "context": "Texto"
+      },
+      "signalValues": {
+        "type": "Documento PDF",
+        "name": "Contém “invoice”",
+        "metadata": "Criado em março de 2026",
+        "context": "“Total a pagar”, “IVA”"
+      },
+      "result": "Documentos / Finanças / Faturas",
+      "confidence": "Confiança alta",
+      "recorded": "Registado no Histórico"
+    }
+  },
+  "bento": {
+    "title": "Tudo aquilo de que o teu espaço digital precisa.",
+    "sub": "Ferramentas poderosas, pensadas para trabalharem em conjunto.",
+    "organization": {
+      "title": "Organização inteligente",
+      "text": "Os ficheiros encontram a pasta certa pelo tipo, nome e conteúdo. Podes rever cada movimento antes."
+    },
+    "ai": {
+      "title": "Classificação com IA",
+      "text": "Quando o nome não diz nada, a Gemini pode ler o contexto. Só se deixares."
+    },
+    "duplicates": {
+      "title": "Deteção de duplicados",
+      "text": "Cópias exatas, encontradas pelo conteúdo.",
+      "same": "Conteúdo idêntico"
+    },
+    "storage": {
+      "title": "Análise de armazenamento",
+      "text": "Vê que categorias pesam mais."
+    },
+    "automation": {
+      "title": "Automatização inteligente",
+      "text": "Um horário para cada pasta.",
+      "instant": "Quando surgem ficheiros",
+      "daily": "Todos os dias, 18:00",
+      "off": "Desligada"
+    },
+    "rules": {
+      "title": "Regras personalizadas",
+      "text": "Dizes uma vez. Aplica-se a partir daí.",
+      "if": "Se",
+      "then": "Então",
+      "cond": "o nome contém",
+      "act": "mover para"
+    },
+    "undo": {
+      "title": "Anular e recuperar",
+      "text": "Cada organização fica registada. Volta atrás quando precisares.",
+      "run": "Transferências organizadas",
+      "undone": "Organização anulada",
+      "meta": "12 ficheiros"
+    },
+    "search": {
+      "title": "Pesquisa global",
+      "text": "Ficheiros, regras, categorias e operações passadas, num só campo.",
+      "query": "invoice",
+      "r1": "Ficheiro em Documentos",
+      "r2": "Regra",
+      "r3": "Categoria",
+      "invoiceRule": "Faturas em PDF"
+    },
+    "preview": {
+      "title": "Pré-visualização",
+      "text": "Vê o que está dentro antes de decidir.",
+      "doc": "Fatura",
+      "total": "Total"
+    },
+    "privacy": {
+      "title": "Privacidade primeiro",
+      "text": "A Gemini começa desligada. Tu defines o que ela pode ver.",
+      "level": "O que pode ser enviado",
+      "l0": "Nada",
+      "l1": "Nome e metadados"
+    },
+    "menubar": {
+      "title": "Na barra de menus",
+      "text": "Consulta, pausa ou organiza sem abrir a janela.",
+      "state": "Monitorização ativa",
+      "action": "Organizar"
+    },
+    "custom": {
+      "title": "Totalmente personalizável",
+      "text": "Temas, cores de destaque, densidade e um dashboard arrumado por ti."
+    }
+  },
+  "demo": {
+    "title": "Experimenta antes de instalar.",
+    "sub": "Uma pequena FlowDesk que vive nesta página. Os ficheiros são inventados, nada é enviado e nada do teu computador é lido.",
+    "label": "Demonstração interativa da FlowDesk",
+    "window": "Demo da FlowDesk",
+    "folders": "Escolher pasta",
+    "folder": {
+      "downloads": "Transferências",
+      "desktop": "Ambiente de trabalho",
+      "documents": "Documentos"
+    },
+    "ai": "Ativar simulação de IA",
+    "aiHint": "Simulada aqui. A Gemini não é contactada.",
+    "preview": "Pré-visualizar alterações",
+    "organize": "Organizar ficheiros",
+    "goesTo": "Vai para {category}",
+    "byAi": "IA simulada",
+    "protected": "Projeto protegido",
+    "duplicate": "Cópia idêntica",
+    "empty": "Tudo arrumado",
+    "status": {
+      "idle": "{count} ficheiros à espera em {folder}. Pré-visualiza as alterações para começar.",
+      "scanning": "A ver tipos, nomes e contexto.",
+      "preview": "Ainda nada se moveu. Confirma o plano e depois organiza.",
+      "organizing": "A mover ficheiros.",
+      "done": "Feito. {moved} ficheiros movidos para {categories} categorias.",
+      "undone": "Anulado. Cada ficheiro voltou para {folder}."
+    },
+    "report": "Relatório",
+    "rMoved": "Ficheiros movidos",
+    "rCategories": "Categorias",
+    "rProtected": "Deixados em paz",
+    "rDuplicates": "Cópias assinaladas",
+    "rAi": "Colocados pela IA simulada",
+    "loading": "A carregar a demo"
+  },
+  "ai": {
+    "title": "Muito além das extensões.",
+    "sub": "Inteligência que percebe o contexto, não apenas os nomes.",
+    "body": "Tudo é classificado primeiro no teu Mac. Se o motor local não tiver a certeza e tiveres ligado a Gemini, só então lhe é pedida uma segunda opinião.",
+    "choose": "Escolher um ficheiro de exemplo",
+    "example": "Exemplo ilustrativo",
+    "steps": {
+      "file": "Ficheiro",
+      "local": "Classificação local",
+      "context": "Análise de contexto",
+      "gemini": "Gemini opcional",
+      "category": "Categoria inteligente"
+    },
+    "notNeeded": "Não é preciso",
+    "asked": "Consultada, se deixares",
+    "examples": {
+      "invoice": {
+        "type": "PDF",
+        "context": "Documento financeiro",
+        "category": "Documentos / Finanças / Faturas"
+      },
+      "shot": {
+        "type": "Imagem",
+        "context": "Captura de ecrã",
+        "category": "Imagens / Screenshots"
+      },
+      "project": {
+        "type": "Documento",
+        "context": "Trabalho académico",
+        "category": "Documentos / Faculdade"
+      }
+    },
+    "benefits": {
+      "context": {
+        "title": "Atenta ao contexto",
+        "text": "Contam o nome, os metadados e o texto, não só a extensão."
+      },
+      "local": {
+        "title": "Local primeiro",
+        "text": "Muitos ficheiros nunca precisam de mais do que o teu Mac."
+      },
+      "limits": {
+        "title": "Limites teus",
+        "text": "Máximos por minuto, por dia e por mês."
+      },
+      "cache": {
+        "title": "Pedidos em cache",
+        "text": "As respostas são reutilizadas enquanto as definições não mudarem."
+      },
+      "offline": {
+        "title": "Funciona offline",
+        "text": "Sem ligação, o motor local continua o trabalho."
+      },
+      "categories": {
+        "title": "Só as tuas categorias",
+        "text": "A Gemini escolhe da lista que tens. Nunca decide um caminho."
+      }
+    },
+    "privacyTitle": "A IA é opcional. O teu controlo não.",
+    "privacyText": "A FlowDesk funciona sem a Gemini, que está desligada até a ligares com a tua própria chave. Quando a ligas, a informação que autorizares sai do teu Mac e é tratada segundo os termos da Google, incluindo quotas e preços.",
+    "privacyLink": "Como é usada a Gemini"
+  },
+  "storage": {
+    "title": "Sabe o que ocupa o teu espaço.",
+    "sub": "Vê para onde vai o teu armazenamento. Decide o que merece a tua atenção.",
+    "note": "Valores ilustrativos. A FlowDesk mede as localizações que adicionas, e organizar ficheiros não liberta espaço por si só.",
+    "pick": "Selecionar uma categoria",
+    "map": "Espaço por categoria",
+    "total": "{size} no total",
+    "ofTotal": "{percent} do total",
+    "byExt": "Por extensão",
+    "large": "Ficheiros maiores",
+    "old": "Sem alterações há um ano",
+    "dupes": "Em cópias exatas",
+    "table": "Ver em tabela",
+    "thCategory": "Categoria",
+    "thSize": "Tamanho",
+    "thShare": "Percentagem"
+  },
+  "automation": {
+    "title": "Configura uma vez. Deixa fluir.",
+    "sub": "Cada pasta tem o seu ritmo. Estes horários são exemplos; és tu que escolhes o comportamento de cada localização.",
+    "day": "Um dia na FlowDesk",
+    "folders": {
+      "downloads": {
+        "name": "Transferências",
+        "mode": "Assim que surgem ficheiros"
+      },
+      "desktop": {
+        "name": "Ambiente de trabalho",
+        "mode": "Só quando pedires"
+      },
+      "documents": {
+        "name": "Documentos",
+        "mode": "Todos os dias às 18:00"
+      },
+      "pictures": {
+        "name": "Imagens",
+        "mode": "A cada 30 minutos"
+      }
+    },
+    "toggle": "Monitorizar {name}",
+    "on": "A monitorizar",
+    "off": "Em pausa",
+    "manual": "Manual",
+    "last": "Última",
+    "next": "Próxima",
+    "whenReady": "Quando chegar um ficheiro",
+    "never": "Sem horário",
+    "now": "Agora, 14:10",
+    "legend": "Cada marca é uma organização neste exemplo",
+    "note": "A monitorização funciona com a FlowDesk aberta, mesmo que só na barra de menus. Se saíres da app, nada é organizado."
+  },
+  "rules": {
+    "title": "Os teus ficheiros. As tuas regras.",
+    "sub": "Constrói uma frase. Vê que ficheiros ela apanha.",
+    "when": "Quando",
+    "and": "e",
+    "or": "ou",
+    "then": "Então mover para",
+    "match": "Juntar condições com",
+    "field": "Campo",
+    "op": "Comparação",
+    "value": "Valor",
+    "destination": "Destino",
+    "fields": {
+      "extension": "a extensão",
+      "name": "o nome"
+    },
+    "ops": {
+      "equals": "é",
+      "contains": "contém",
+      "startsWith": "começa por",
+      "endsWith": "termina em"
+    },
+    "result": "{count, plural, =0 {Nenhum ficheiro corresponde} one {# ficheiro corresponde} other {# ficheiros correspondem}}",
+    "stays": "Sem efeito",
+    "remove": "Remover a segunda condição",
+    "add": "Adicionar condição",
+    "hint": "Experimenta trocar “invoice” por “report”.",
+    "points": {
+      "categories": {
+        "title": "Categorias próprias",
+        "text": "Muda o nome das incluídas ou cria as tuas."
+      },
+      "priorities": {
+        "title": "Prioridades",
+        "text": "Arrasta para reordenar. As sobreposições entre regras são assinaladas."
+      },
+      "destinations": {
+        "title": "Destinos flexíveis",
+        "text": "Dentro da pasta, distribuídos pelo Mac ou num só lugar."
+      },
+      "folders": {
+        "title": "Definições por pasta",
+        "text": "Uma regra pode valer em todo o lado ou numa só localização."
+      },
+      "exclusions": {
+        "title": "Exclusões avançadas",
+        "text": "Deixa de fora pastas, extensões, padrões ou expressões regulares."
+      }
+    }
+  },
+  "security": {
+    "title": "Organização poderosa. Sem perderes o controlo.",
+    "sub": "Mover os ficheiros de alguém é coisa séria. Estas são as regras que a FlowDesk impõe a si própria.",
+    "items": {
+      "delete": {
+        "title": "Nunca elimina ficheiros automaticamente",
+        "text": "A FlowDesk foi feita para organizar sem eliminar documentos pessoais de forma automática."
+      },
+      "overwrite": {
+        "title": "Sem substituições silenciosas",
+        "text": "Os conflitos de nomes são resolvidos sem perder os ficheiros existentes."
+      },
+      "protected": {
+        "title": "Espaços protegidos",
+        "text": "Pastas sensíveis, ficheiros do sistema e projetos de programação ficam protegidos."
+      },
+      "ai": {
+        "title": "IA opcional",
+        "text": "Escolhe se a Gemini é usada e que informação pode ser partilhada."
+      },
+      "history": {
+        "title": "Histórico de operações",
+        "text": "Acompanha os movimentos dos ficheiros e cada sessão de organização."
+      },
+      "recovery": {
+        "title": "Ferramentas de recuperação",
+        "text": "Reverte operações suportadas e recupera sessões interrompidas."
+      }
+    },
+    "layers": {
+      "permission": "Só pastas que autorizas",
+      "identity": "Ficheiro confirmado de novo antes de mover",
+      "journal": "Intenção registada primeiro",
+      "verify": "Cópia verificada antes de o original sair"
+    },
+    "layersLabel": "Quatro verificações à volta de cada ficheiro",
+    "privacyTitle": "Tu decides o que sai do teu Mac",
+    "privacySub": "A Gemini começa desligada. Ao ligá-la, usa nomes e metadados, salvo se o mudares. O conteúdo completo precisa de uma autorização à parte.",
+    "level": "Nível de privacidade",
+    "levels": {
+      "l0": {
+        "name": "IA desligada",
+        "text": "Nada é enviado. Os ficheiros são classificados apenas neste Mac."
+      },
+      "l1": {
+        "name": "Nomes e metadados",
+        "text": "Nome, tamanho, data e alguns metadados dos ficheiros que o motor local não conseguiu colocar."
+      },
+      "l2": {
+        "name": "Excertos de texto",
+        "text": "O mesmo, mais um excerto curto com os e-mails e telefones reconhecidos ocultados."
+      },
+      "l3": {
+        "name": "Análise do conteúdo completo",
+        "text": "Texto completo ou imagem. Exige uma autorização explícita à parte."
+      }
+    },
+    "fields": {
+      "path": "Caminho da pasta",
+      "name": "Nome do ficheiro",
+      "metadata": "Tamanho, data, metadados",
+      "excerpt": "Excerto de texto",
+      "full": "Texto completo ou imagem"
+    },
+    "sent": "Pode ser enviado",
+    "kept": "Fica no teu Mac",
+    "caveat": "Se for detetada uma palavra-passe, chave, IBAN ou cartão, o texto não é enviado. A deteção é automática e pode falhar.",
+    "link": "Ler os detalhes de privacidade"
+  },
+  "history": {
+    "title": "Muda de ideias. Não de ficheiros.",
+    "sub": "Escolhe um momento para ver o que aconteceu e volta atrás.",
+    "timeline": "Atividade recente",
+    "events": {
+      "downloads": "Transferências organizadas",
+      "scan": "Pesquisa de duplicados concluída",
+      "documents": "Documentos organizados",
+      "rule": "Regra personalizada aplicada"
+    },
+    "completed": "Concluída",
+    "reverted": "Anulada",
+    "from": "De",
+    "to": "Para",
+    "category": "Categoria",
+    "scanText": "2 cópias encontradas ao comparar o conteúdo. Nada foi movido, por isso não há nada a anular.",
+    "undo": "Anular esta organização",
+    "redo": "Repetir",
+    "back": "De volta ao lugar",
+    "note": "Anular funciona enquanto os ficheiros estiverem onde a FlowDesk os deixou e não tiverem sido substituídos. As edições feitas entretanto mantêm-se, e os ficheiros eliminados fora da FlowDesk não são recuperáveis."
+  },
+  "macos": {
+    "title": "Em casa no teu Mac.",
+    "sub": "Uma janela nativa, um ícone discreto na barra de menus e os atalhos que as tuas mãos já conhecem.",
+    "trayAlt": "O painel da FlowDesk na barra de menus: interruptor da monitorização, última e próxima organização, botão para organizar as Transferências e notificações recentes.",
+    "sceneAlt": "Ilustração de um ambiente de trabalho macOS com o painel da FlowDesk aberto na barra de menus.",
+    "caption": "A interface do painel da barra de menus, com dados fictícios.",
+    "features": {
+      "menubar": {
+        "title": "Barra de menus",
+        "text": "Pausa a monitorização, organiza uma pasta ou abre a app."
+      },
+      "finder": {
+        "title": "Finder",
+        "text": "Arrasta ficheiros do Finder ou mostra lá qualquer resultado."
+      },
+      "notifications": {
+        "title": "Notificações nativas",
+        "text": "Nas horas de silêncio, aparecem só na app."
+      },
+      "shortcuts": {
+        "title": "Atalhos de teclado",
+        "text": "Pesquisa, simula e organiza sem o rato."
+      },
+      "theme": {
+        "title": "Aspeto do sistema",
+        "text": "Segue o claro e o escuro, ou fica como preferires."
+      },
+      "quicklook": {
+        "title": "Vista Rápida",
+        "text": "Carrega em Espaço para ver um ficheiro, quando o macOS o permite."
+      },
+      "login": {
+        "title": "Abrir ao iniciar sessão",
+        "text": "Opcional, e desligado até o ligares."
+      }
+    },
+    "keys": {
+      "search": "Pesquisar",
+      "simulate": "Simular",
+      "organize": "Organizar"
+    },
+    "arch": "Feita com Tauri e Rust: a interface é uma camada fina, e tudo o que toca nos teus ficheiros vive num núcleo separado e testado."
+  },
+  "customize": {
+    "title": "À tua maneira.",
+    "sub": "Mexe nos controlos e a pré-visualização acompanha. A página fica como está.",
+    "appearance": "Aspeto",
+    "accent": "Cor de destaque",
+    "accents": {
+      "purple": "Roxo",
+      "blue": "Azul",
+      "cyan": "Ciano",
+      "emerald": "Esmeralda",
+      "pink": "Rosa",
+      "graphite": "Grafite"
+    },
+    "transparency": "Transparência",
+    "blur": "Desfoque",
+    "animations": "Animações",
+    "layout": "Disposição do dashboard",
+    "layouts": {
+      "balanced": "Equilibrada",
+      "focus": "Foco",
+      "compact": "Compacta"
+    },
+    "preview": "Pré-visualização conceptual. Na app, podes usar qualquer cor de destaque e arrumar cada widget.",
+    "p": {
+      "title": "Painel",
+      "organized": "Organizados",
+      "monitoring": "Monitorização",
+      "active": "Ativa",
+      "activity": "Atividade",
+      "space": "Espaço",
+      "recent": "Recentes",
+      "organize": "Organizar"
+    }
+  },
+  "platforms": {
+    "title": "Primeiro o Mac. Windows depois.",
+    "macos": "macOS",
+    "windows": "Windows",
+    "macText": "A FlowDesk foi pensada à volta do macOS: as suas permissões, o Porta-chaves e a barra de menus.",
+    "winText": "Chegará no futuro. O núcleo já separa o sistema operativo do resto, mas a versão para Windows ainda não foi escrita.",
+    "spec": {
+      "chip": "Processador",
+      "chipValue": "Apple Silicon. Existe uma versão Intel, ainda por testar num Mac Intel.",
+      "min": "Requisitos",
+      "minValue": "macOS {version} ou posterior",
+      "version": "Versão",
+      "versionValue": "{version}, em desenvolvimento",
+      "format": "Formato",
+      "formatValue": "App para Mac (.app)"
+    }
+  },
+  "compare": {
+    "title": "Além da gestão tradicional de ficheiros.",
+    "sub": "O mesmo trabalho, à mão e com a FlowDesk.",
+    "capability": "Capacidade",
+    "manual": "Organização manual",
+    "rows": {
+      "classification": {
+        "name": "Classificação de ficheiros",
+        "manual": "Manual",
+        "app": "Automática"
+      },
+      "context": {
+        "name": "Categorias por contexto",
+        "manual": "Decisões manuais",
+        "app": "Sugestões inteligentes"
+      },
+      "monitoring": {
+        "name": "Monitorização de pastas",
+        "manual": "Verificação manual",
+        "app": "Automatização configurável"
+      },
+      "duplicates": {
+        "name": "Deteção de duplicados",
+        "manual": "Comparação manual",
+        "app": "Deteção integrada"
+      },
+      "history": {
+        "name": "Histórico de operações",
+        "manual": "Limitado",
+        "app": "Histórico dedicado"
+      },
+      "rules": {
+        "name": "Regras personalizadas",
+        "manual": "Tarefas repetitivas",
+        "app": "Automatização reutilizável"
+      },
+      "storage": {
+        "name": "Análise de armazenamento",
+        "manual": "Análise à parte",
+        "app": "Painel integrado"
+      }
+    }
+  },
+  "download": {
+    "title": "Um Mac mais limpo começa aqui.",
+    "soonTitle": "Em breve",
+    "soonText": "A FlowDesk ainda está em desenvolvimento e não existe uma versão pública. Também não há lista de espera: quando a primeira versão estiver pronta, o download ficará nesta página.",
+    "earlyText": "A FlowDesk ainda está em desenvolvimento. Podes pedir para a experimentar antes do lançamento público.",
+    "publicText": "Liberta a tua atenção. Instala a FlowDesk e começa por uma só pasta.",
+    "version": "Versão",
+    "platform": "Plataforma",
+    "arch": "Processador",
+    "archValue": "Apple Silicon",
+    "requires": "Requisitos",
+    "requiresValue": "macOS {version} ou posterior",
+    "notes": "Notas de versão",
+    "roadmap": "O que falta fazer"
+  },
+  "faq": {
+    "title": "Perguntas, respostas diretas.",
+    "items": {
+      "what": {
+        "q": "O que é a FlowDesk?",
+        "a": "Uma aplicação desktop de organização inteligente de ficheiros. Analisa as pastas que escolheres, percebe o que é cada ficheiro e move-o para um lugar com sentido, com registo de tudo o que fez."
+      },
+      "delete": {
+        "q": "A FlowDesk elimina os meus ficheiros?",
+        "a": "Não. Nunca elimina ficheiros pessoais automaticamente. Mesmo com duplicados, mostra-te as cópias e deixa a decisão contigo, no Finder."
+      },
+      "gemini": {
+        "q": "Preciso da Gemini para usar a FlowDesk?",
+        "a": "Não. O motor local funciona sozinho, e a Gemini está desligada até a ligares com a tua própria chave."
+      },
+      "free": {
+        "q": "A Gemini é gratuita?",
+        "a": "A Google disponibiliza modalidades gratuitas, sujeitas a disponibilidade, quotas e condições que podem mudar. Se a faturação estiver ativa no projeto da tua chave, a Google pode cobrar os pedidos. A FlowDesk deixa-te definir limites, mas não pode garantir que não haja custos."
+      },
+      "undo": {
+        "q": "Posso anular uma organização?",
+        "a": "Sim, no Histórico, para uma organização inteira. Cada ficheiro volta se ainda estiver onde a FlowDesk o deixou e não tiver sido substituído. As edições mantêm-se e, se o nome antigo estiver ocupado, o ficheiro recebe um número. As pastas vazias que foram criadas ficam."
+      },
+      "rules": {
+        "q": "Posso criar as minhas próprias regras?",
+        "a": "Sim. Combina condições como nome, extensão, tamanho, idade ou metadados, escolhe o que acontece e define a ordem. Também podes criar categorias próprias."
+      },
+      "projects": {
+        "q": "A FlowDesk protege projetos de programação?",
+        "a": "Sim. Reconhece estruturas como repositórios Git, package.json ou Cargo.toml e deixa a pasta inteira em paz. Podes acrescentar as tuas exclusões."
+      },
+      "offline": {
+        "q": "A FlowDesk funciona offline?",
+        "a": "Sim. Organizar, regras, duplicados, armazenamento, pesquisa, histórico e anulação funcionam no teu Mac. Só a Gemini precisa de internet."
+      },
+      "folder": {
+        "q": "A FlowDesk pode organizar qualquer pasta?",
+        "a": "Qualquer pasta que autorizes, exceto as que protege: pastas do sistema, aplicações, bibliotecas e projetos. Não segue ligações simbólicas para fora da pasta escolhida."
+      },
+      "windows": {
+        "q": "A FlowDesk está disponível para Windows?",
+        "a": "Ainda não. O Windows está planeado para o futuro, sem data."
+      },
+      "upload": {
+        "q": "A FlowDesk envia os meus ficheiros?",
+        "a": "Por omissão, não. Se ligares a Gemini, escolhes o nível: nomes e metadados, um excerto do texto ou o conteúdo completo. Os caminhos das pastas nunca são enviados."
+      },
+      "portuguese": {
+        "q": "A FlowDesk está disponível em português?",
+        "a": "Sim. Começa com Português de Portugal e Inglês."
+      }
+    }
+  },
+  "final": {
+    "title": "Dá aos teus ficheiros um lugar melhor.",
+    "sub": "Menos desorganização. Mais produtividade. Um espaço que trabalha para ti."
+  },
+  "footer": {
+    "tagline": "Os teus ficheiros. Em perfeita ordem.",
+    "product": "Produto",
+    "resources": "Recursos",
+    "legal": "Legal",
+    "social": "Redes",
+    "download": "Download",
+    "roadmap": "Roteiro",
+    "docs": "Documentação",
+    "start": "Primeiros passos",
+    "support": "Suporte",
+    "privacy": "Política de Privacidade",
+    "terms": "Termos de Serviço",
+    "licenses": "Licenças de terceiros",
+    "rights": "© {year} FlowDesk"
+  },
+  "pages": {
+    "features": {
+      "title": "Funcionalidades",
+      "intro": "O que a FlowDesk faz hoje e até onde cada parte foi verificada. Esta lista segue as notas de progresso da própria app.",
+      "description": "Todas as funcionalidades da FlowDesk e o seu estado atual."
+    },
+    "status": {
+      "ready": "Implementada e testada",
+      "verify": "Implementada, falta a verificação final",
+      "planned": "Planeada"
+    },
+    "download": {
+      "title": "Descarregar a FlowDesk",
+      "description": "Disponibilidade, requisitos e versão da FlowDesk para macOS."
+    },
+    "changelog": {
+      "title": "Alterações",
+      "intro": "Só versões reais. Ainda nada foi lançado publicamente.",
+      "description": "O que mudou em cada versão da FlowDesk.",
+      "current": "Em desenvolvimento",
+      "added": "Novas funcionalidades",
+      "improved": "Melhorias",
+      "fixed": "Correções",
+      "security": "Segurança"
+    },
+    "roadmap": {
+      "title": "Roteiro",
+      "intro": "O que está feito e o que falta fazer. Não há datas, porque não as temos para dar.",
+      "description": "Trabalho concluído e planeado na FlowDesk.",
+      "released": "Concluído",
+      "releasedNote": "Na versão 0.1.0, ainda em desenvolvimento",
+      "planned": "Planeado"
+    },
+    "docs": {
+      "title": "Documentação",
+      "intro": "Guias curtos sobre como a FlowDesk funciona.",
+      "description": "Guias da FlowDesk: primeiros passos, organização, automatização, Gemini e privacidade.",
+      "search": "Pesquisar na documentação",
+      "none": "Nada encontrado para “{query}”. Tenta outra palavra.",
+      "nav": "Guias",
+      "onPage": "Nesta página",
+      "next": "Seguinte",
+      "previous": "Anterior",
+      "pager": "Guia anterior e seguinte"
+    },
+    "support": {
+      "title": "Suporte",
+      "description": "Respostas às dúvidas mais comuns sobre a FlowDesk, os guias e como entrar em contacto.",
+      "intro": "A maioria das respostas está na documentação. Aqui ficam algumas perguntas comuns.",
+      "contact": "Contacto",
+      "contactText": "Escreve-nos e descreve o que aconteceu. Não incluas ficheiros pessoais nem chaves.",
+      "noContact": "Ainda não existe um contacto público de suporte, porque ainda não existe uma versão pública. Será publicado aqui com o primeiro lançamento."
+    },
+    "legal": {
+      "updated": "Última atualização: {date}",
+      "draft": "Este é um rascunho de trabalho. Descreve como o produto e este site funcionam hoje e precisa de revisão jurídica antes da publicação."
+    },
+    "privacy": {
+      "title": "Política de Privacidade",
+      "description": "Como a FlowDesk e este website tratam a informação."
+    },
+    "terms": {
+      "title": "Termos de Serviço",
+      "description": "Rascunho dos termos da FlowDesk e deste website."
+    },
+    "licenses": {
+      "title": "Licenças de terceiros",
+      "description": "Software de código aberto usado pela FlowDesk e por este website.",
+      "intro": "A FlowDesk e este website assentam em software de código aberto. Estas são as dependências diretas e a licença que cada uma declara.",
+      "app": "App desktop, interface",
+      "core": "App desktop, núcleo em Rust",
+      "site": "Este website",
+      "package": "Pacote",
+      "version": "Versão",
+      "license": "Licença"
+    },
+    "notFound": {
+      "title": "Este ficheiro parece ter saído do fluxo.",
+      "text": "A página que procuras mudou de lugar, de nome, ou nunca existiu."
+    }
+  }
+}

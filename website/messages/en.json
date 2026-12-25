@@ -1,0 +1,832 @@
+{
+  "meta": {
+    "title": "FlowDesk — Intelligent File Organization for macOS",
+    "description": "Automatically organize your files, detect duplicates, analyze storage and bring clarity to your Mac with FlowDesk.",
+    "ogAlt": "FlowDesk. Your files. In perfect flow."
+  },
+  "common": {
+    "skip": "Skip to content",
+    "backHome": "Back to home",
+    "download": "Download for macOS",
+    "earlyAccess": "Get early access",
+    "tryDemo": "Try the demo",
+    "availability": "Availability",
+    "fictional": "Fictional data",
+    "undo": "Undo",
+    "replay": "Replay",
+    "reset": "Reset demo",
+    "language": "Language",
+    "theme": "Theme",
+    "lang": {
+      "en": "English",
+      "pt-PT": "Português"
+    },
+    "themes": {
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System"
+    },
+    "themeNow": "Theme: {current}. Switch to {next}",
+    "files": "{count, plural, one {# file} other {# files}}"
+  },
+  "nav": {
+    "label": "Main",
+    "features": "Features",
+    "how": "How it works",
+    "security": "Security",
+    "changelog": "Changelog",
+    "faq": "FAQ",
+    "open": "Open menu",
+    "close": "Close menu",
+    "home": "FlowDesk home"
+  },
+  "cat": {
+    "documents": "Documents",
+    "invoices": "Invoices",
+    "work": "Work",
+    "university": "University",
+    "presentations": "Presentations",
+    "photos": "Photos",
+    "screenshots": "Screenshots",
+    "videos": "Videos",
+    "archives": "Archives",
+    "installers": "Installers",
+    "code": "Code",
+    "unknown": "Unsorted",
+    "images": "Images",
+    "finance": "Finance",
+    "other": "Other"
+  },
+  "hero": {
+    "badge": "Intelligent file organization for macOS",
+    "line1": "Your files.",
+    "line2": "In perfect flow.",
+    "sub": "FlowDesk automatically organizes your files, understands your digital workspace and brings clarity to your Mac — powered by intelligent automation and optional AI.",
+    "secondary": "See how it works",
+    "micro": "Built for macOS. Designed for clarity.",
+    "shotAlt": "The FlowDesk dashboard: analyzed and organized files, activity over time, space by category and recent operations."
+  },
+  "showcase": {
+    "title": "One window.\nThe whole picture.",
+    "sub": "This is the app’s real interface, captured in a browser with fictional files. Pick a view to look around.",
+    "tabs": "Views of the app",
+    "views": {
+      "dashboard": {
+        "name": "Dashboard",
+        "text": "What was organized, what needs you, and where your space goes. Every widget can be moved, resized or hidden."
+      },
+      "organizer": {
+        "name": "Organizer",
+        "text": "Every run can start as a simulation. You see each destination, and why, before a single file moves."
+      },
+      "storage": {
+        "name": "Storage",
+        "text": "Explore folders by size, then break the space down by category, extension or location."
+      },
+      "duplicates": {
+        "name": "Duplicates",
+        "text": "Files are compared by content, not by name. FlowDesk shows the copies and you decide what to keep."
+      },
+      "automation": {
+        "name": "Automation",
+        "text": "Each location has its own schedule, or none at all. Monitoring runs while FlowDesk is open, even if only in the menu bar."
+      },
+      "history": {
+        "name": "History",
+        "text": "Every run is recorded with its origin and destination, and can be undone from here."
+      }
+    }
+  },
+  "chaos": {
+    "title": "From chaos to clarity.",
+    "sub": "Ten files nobody had time for. Press Organize and watch where they go.",
+    "organize": "Organize",
+    "stage": "A messy Downloads folder with ten fictional files",
+    "ready": "10 files with no home",
+    "working": "Organizing",
+    "done": "Everything has a place. 10 files in 9 folders.",
+    "undone": "Undone. Every file is back where it was.",
+    "progress": "{done} of {total} files",
+    "folders": {
+      "invoices": "Invoices",
+      "reports": "Reports",
+      "presentations": "Presentations",
+      "documents": "Documents",
+      "photos": "Photos",
+      "screenshots": "Screenshots",
+      "videos": "Videos",
+      "archives": "Archives",
+      "installers": "Installers"
+    }
+  },
+  "how": {
+    "title": "A cleaner workspace in three simple steps.",
+    "steps": {
+      "choose": {
+        "title": "Choose a location",
+        "text": "Choose your Desktop, Downloads, Documents or any folder you want to organize. FlowDesk only works where you give it permission."
+      },
+      "understand": {
+        "title": "Let FlowDesk understand your files",
+        "text": "FlowDesk analyzes file types, names, metadata and context to find the right place for everything."
+      },
+      "enjoy": {
+        "title": "Enjoy the clarity",
+        "text": "Your files are organized into meaningful folders, with every operation recorded and reversible where possible."
+      }
+    },
+    "ui": {
+      "pick": "Add a location",
+      "desktop": "Desktop",
+      "downloads": "Downloads",
+      "documents": "Documents",
+      "other": "Another folder",
+      "add": "Add",
+      "signals": {
+        "type": "File type",
+        "name": "Name",
+        "metadata": "Metadata",
+        "context": "Text inside"
+      },
+      "signalValues": {
+        "type": "PDF document",
+        "name": "Contains “invoice”",
+        "metadata": "Created in March 2026",
+        "context": "“Total due”, “VAT”"
+      },
+      "result": "Documents / Finance / Invoices",
+      "confidence": "High confidence",
+      "recorded": "Recorded in History"
+    }
+  },
+  "bento": {
+    "title": "Everything your digital workspace needs.",
+    "sub": "Powerful tools, thoughtfully designed to work together.",
+    "organization": {
+      "title": "Intelligent organization",
+      "text": "Files find their folder by type, name and content. You can review every move first."
+    },
+    "ai": {
+      "title": "AI-powered classification",
+      "text": "When a name says nothing, Gemini can read the context. Only if you allow it."
+    },
+    "duplicates": {
+      "title": "Duplicate detection",
+      "text": "Exact copies, found by comparing content.",
+      "same": "Identical content"
+    },
+    "storage": {
+      "title": "Storage analytics",
+      "text": "See which categories weigh the most."
+    },
+    "automation": {
+      "title": "Smart automation",
+      "text": "A schedule for each folder.",
+      "instant": "As files appear",
+      "daily": "Every day, 18:00",
+      "off": "Off"
+    },
+    "rules": {
+      "title": "Custom rules",
+      "text": "Say it once. It applies from then on.",
+      "if": "If",
+      "then": "Then",
+      "cond": "name contains",
+      "act": "move to"
+    },
+    "undo": {
+      "title": "Undo and recovery",
+      "text": "Each run is logged. Take one back whenever you need to.",
+      "run": "Downloads organized",
+      "undone": "Run undone",
+      "meta": "12 files"
+    },
+    "search": {
+      "title": "Global search",
+      "text": "Files, rules, categories and past operations, from one field.",
+      "query": "invoice",
+      "r1": "File in Documents",
+      "r2": "Rule",
+      "r3": "Category",
+      "invoiceRule": "Invoices in PDF"
+    },
+    "preview": {
+      "title": "File preview",
+      "text": "Look inside before you decide.",
+      "doc": "Invoice",
+      "total": "Total"
+    },
+    "privacy": {
+      "title": "Privacy first",
+      "text": "Gemini starts switched off. You set how much it can see.",
+      "level": "What can be sent",
+      "l0": "Nothing",
+      "l1": "Name and metadata"
+    },
+    "menubar": {
+      "title": "Menu bar integration",
+      "text": "Check, pause or organize without opening the window.",
+      "state": "Monitoring is on",
+      "action": "Organize"
+    },
+    "custom": {
+      "title": "Fully customizable",
+      "text": "Themes, accent colors, density and a dashboard you arrange yourself."
+    }
+  },
+  "demo": {
+    "title": "Try it before you install it.",
+    "sub": "A small FlowDesk that lives in this page. The files are invented, nothing is uploaded and nothing on your computer is read.",
+    "label": "Interactive FlowDesk demonstration",
+    "window": "FlowDesk demo",
+    "folders": "Select folder",
+    "folder": {
+      "downloads": "Downloads",
+      "desktop": "Desktop",
+      "documents": "Documents"
+    },
+    "ai": "Enable AI simulation",
+    "aiHint": "Simulated here. Gemini isn’t called.",
+    "preview": "Preview changes",
+    "organize": "Organize files",
+    "goesTo": "Goes to {category}",
+    "byAi": "Simulated AI",
+    "protected": "Protected project",
+    "duplicate": "Identical copy",
+    "empty": "All clear",
+    "status": {
+      "idle": "{count} files waiting in {folder}. Preview the changes to begin.",
+      "scanning": "Looking at types, names and context.",
+      "preview": "Nothing has moved yet. Check the plan, then organize.",
+      "organizing": "Moving files.",
+      "done": "Done. {moved} files moved into {categories} categories.",
+      "undone": "Undone. Every file is back in {folder}."
+    },
+    "report": "Report",
+    "rMoved": "Files moved",
+    "rCategories": "Categories",
+    "rProtected": "Left untouched",
+    "rDuplicates": "Copies flagged",
+    "rAi": "Placed by simulated AI",
+    "loading": "Loading the demo"
+  },
+  "ai": {
+    "title": "More than file extensions.",
+    "sub": "Intelligence that understands context, not just filenames.",
+    "body": "Everything is classified on your Mac first. If the local engine isn’t sure and you’ve turned Gemini on, only then is it asked for a second opinion.",
+    "choose": "Choose an example file",
+    "example": "Illustrative example",
+    "steps": {
+      "file": "File",
+      "local": "Local classification",
+      "context": "Context analysis",
+      "gemini": "Optional Gemini",
+      "category": "Smart category"
+    },
+    "notNeeded": "Not needed",
+    "asked": "Asked, if you allow it",
+    "examples": {
+      "invoice": {
+        "type": "PDF",
+        "context": "Financial document",
+        "category": "Documents / Finance / Invoices"
+      },
+      "shot": {
+        "type": "Image",
+        "context": "Screenshot",
+        "category": "Images / Screenshots"
+      },
+      "project": {
+        "type": "Document",
+        "context": "Academic work",
+        "category": "Documents / University"
+      }
+    },
+    "benefits": {
+      "context": {
+        "title": "Context-aware",
+        "text": "Name, metadata and text count, not just the extension."
+      },
+      "local": {
+        "title": "Local first",
+        "text": "Many files never need anything beyond your Mac."
+      },
+      "limits": {
+        "title": "Limits you set",
+        "text": "Caps per minute, per day and per month."
+      },
+      "cache": {
+        "title": "Requests are cached",
+        "text": "Answers are reused while your settings stay the same."
+      },
+      "offline": {
+        "title": "Works offline",
+        "text": "Without a connection, the local engine carries on."
+      },
+      "categories": {
+        "title": "Only your categories",
+        "text": "Gemini picks from the list you have. It never chooses a path."
+      }
+    },
+    "privacyTitle": "AI is optional. Your control is not.",
+    "privacyText": "FlowDesk works without Gemini, and Gemini is off until you turn it on with your own key. When you turn it on, the information you authorize leaves your Mac and is handled under Google’s terms, including its quotas and prices.",
+    "privacyLink": "How Gemini is used"
+  },
+  "storage": {
+    "title": "Know what takes up your space.",
+    "sub": "See where your storage goes. Decide what deserves your attention.",
+    "note": "Illustrative values. FlowDesk measures the locations you add, and organizing files doesn’t free up space by itself.",
+    "pick": "Select a category",
+    "map": "Space by category",
+    "total": "{size} in total",
+    "ofTotal": "{percent} of the total",
+    "byExt": "By extension",
+    "large": "Largest files",
+    "old": "Not modified in a year",
+    "dupes": "In exact copies",
+    "table": "View as a table",
+    "thCategory": "Category",
+    "thSize": "Size",
+    "thShare": "Share"
+  },
+  "automation": {
+    "title": "Set it once. Let it flow.",
+    "sub": "Every folder keeps its own rhythm. These schedules are examples; you choose the behavior of each location.",
+    "day": "A day in FlowDesk",
+    "folders": {
+      "downloads": {
+        "name": "Downloads",
+        "mode": "As soon as files appear"
+      },
+      "desktop": {
+        "name": "Desktop",
+        "mode": "Only when you ask"
+      },
+      "documents": {
+        "name": "Documents",
+        "mode": "Every day at 18:00"
+      },
+      "pictures": {
+        "name": "Pictures",
+        "mode": "Every 30 minutes"
+      }
+    },
+    "toggle": "Monitor {name}",
+    "on": "Monitoring",
+    "off": "Paused",
+    "manual": "Manual",
+    "last": "Last run",
+    "next": "Next run",
+    "whenReady": "When a file arrives",
+    "never": "No schedule",
+    "now": "Now, 14:10",
+    "legend": "Each mark is a run in this example",
+    "note": "Monitoring works while FlowDesk is running, even if only in the menu bar. If you quit the app, nothing is organized."
+  },
+  "rules": {
+    "title": "Your files. Your rules.",
+    "sub": "Build a sentence. Watch which files it catches.",
+    "when": "When",
+    "and": "and",
+    "or": "or",
+    "then": "Then move to",
+    "match": "Combine conditions with",
+    "field": "Field",
+    "op": "Comparison",
+    "value": "Value",
+    "destination": "Destination",
+    "fields": {
+      "extension": "file extension",
+      "name": "file name"
+    },
+    "ops": {
+      "equals": "is",
+      "contains": "contains",
+      "startsWith": "starts with",
+      "endsWith": "ends with"
+    },
+    "result": "{count, plural, =0 {No files match} one {# file matches} other {# files match}}",
+    "stays": "Not affected",
+    "remove": "Remove second condition",
+    "add": "Add a condition",
+    "hint": "Try changing “invoice” to “report”.",
+    "points": {
+      "categories": {
+        "title": "Custom categories",
+        "text": "Rename the built-in ones or create your own."
+      },
+      "priorities": {
+        "title": "Priorities",
+        "text": "Drag to reorder. Overlaps between rules are pointed out."
+      },
+      "destinations": {
+        "title": "Flexible destinations",
+        "text": "Inside the folder, spread across your Mac or in one central place."
+      },
+      "folders": {
+        "title": "Per-folder settings",
+        "text": "A rule can apply everywhere or to a single location."
+      },
+      "exclusions": {
+        "title": "Advanced exclusions",
+        "text": "Leave out folders, extensions, patterns or regular expressions."
+      }
+    }
+  },
+  "security": {
+    "title": "Powerful organization. Without losing control.",
+    "sub": "Moving someone’s files is a serious thing to do. These are the rules FlowDesk holds itself to.",
+    "items": {
+      "delete": {
+        "title": "Never automatically deletes your files",
+        "text": "FlowDesk is designed to organize files without automatically deleting personal documents."
+      },
+      "overwrite": {
+        "title": "No silent overwrites",
+        "text": "Naming conflicts are resolved while preserving existing files."
+      },
+      "protected": {
+        "title": "Protected workspaces",
+        "text": "Sensitive folders, system files and development projects are protected."
+      },
+      "ai": {
+        "title": "Optional AI",
+        "text": "Choose whether Gemini is used and what information can be shared."
+      },
+      "history": {
+        "title": "Operation history",
+        "text": "Keep track of file movements and organization sessions."
+      },
+      "recovery": {
+        "title": "Recovery tools",
+        "text": "Reverse supported operations and recover interrupted sessions."
+      }
+    },
+    "layers": {
+      "permission": "Only folders you authorize",
+      "identity": "File checked again before it moves",
+      "journal": "Intention written down first",
+      "verify": "Copies verified before the original goes"
+    },
+    "layersLabel": "Four checks around every file",
+    "privacyTitle": "You decide what leaves your Mac",
+    "privacySub": "Gemini starts switched off. When you turn it on, it uses names and metadata unless you change it. Full content needs a separate authorization.",
+    "level": "Privacy level",
+    "levels": {
+      "l0": {
+        "name": "AI disabled",
+        "text": "Nothing is sent. Files are classified on this Mac only."
+      },
+      "l1": {
+        "name": "Names and metadata",
+        "text": "Name, size, date and some metadata of files the local engine couldn’t place."
+      },
+      "l2": {
+        "name": "Text excerpts",
+        "text": "The same, plus a short excerpt with recognized emails and phone numbers hidden."
+      },
+      "l3": {
+        "name": "Full content analysis",
+        "text": "Full text or image. Needs a separate, explicit authorization."
+      }
+    },
+    "fields": {
+      "path": "Folder path",
+      "name": "File name",
+      "metadata": "Size, date, metadata",
+      "excerpt": "Text excerpt",
+      "full": "Full text or image"
+    },
+    "sent": "Can be sent",
+    "kept": "Stays on your Mac",
+    "caveat": "If a password, key, IBAN or card number is detected, the text isn’t sent. Detection is automatic and can miss things.",
+    "link": "Read the privacy details"
+  },
+  "history": {
+    "title": "Change your mind. Not your files.",
+    "sub": "Pick any moment to see what happened, then take it back.",
+    "timeline": "Recent activity",
+    "events": {
+      "downloads": "Downloads organized",
+      "scan": "Duplicate scan completed",
+      "documents": "Documents organized",
+      "rule": "Custom rule applied"
+    },
+    "completed": "Completed",
+    "reverted": "Undone",
+    "from": "From",
+    "to": "To",
+    "category": "Category",
+    "scanText": "2 copies found by comparing content. Nothing was moved, so there is nothing to undo.",
+    "undo": "Undo this run",
+    "redo": "Replay",
+    "back": "Back in place",
+    "note": "Undo works while the files are still where FlowDesk left them and haven’t been replaced. Edits you made since are kept, not reverted, and files deleted outside FlowDesk can’t be brought back."
+  },
+  "macos": {
+    "title": "Feels right at home on your Mac.",
+    "sub": "A native window, a quiet icon in the menu bar and the shortcuts your hands already know.",
+    "trayAlt": "The FlowDesk menu bar panel: monitoring switch, last and next run, a button to organize Downloads and recent notifications.",
+    "sceneAlt": "Illustration of a macOS desktop with the FlowDesk menu bar panel open.",
+    "caption": "The menu bar panel’s interface, with fictional data.",
+    "features": {
+      "menubar": {
+        "title": "Menu bar",
+        "text": "Pause monitoring, organize a folder or open the app."
+      },
+      "finder": {
+        "title": "Finder",
+        "text": "Drop files in from Finder, or reveal any result there."
+      },
+      "notifications": {
+        "title": "Native notifications",
+        "text": "During quiet hours, they appear only in the app."
+      },
+      "shortcuts": {
+        "title": "Keyboard shortcuts",
+        "text": "Search, simulate and organize without the mouse."
+      },
+      "theme": {
+        "title": "System appearance",
+        "text": "Follows light and dark, or stays the way you like."
+      },
+      "quicklook": {
+        "title": "Quick Look",
+        "text": "Press Space to look at a file, where macOS can preview it."
+      },
+      "login": {
+        "title": "Open at login",
+        "text": "Optional, and off until you turn it on."
+      }
+    },
+    "keys": {
+      "search": "Search",
+      "simulate": "Simulate",
+      "organize": "Organize"
+    },
+    "arch": "Built with Tauri and Rust: the interface is a thin layer, and everything that touches your files lives in a separate, tested core."
+  },
+  "customize": {
+    "title": "Make it yours.",
+    "sub": "Change the controls and the preview follows. The page stays as it is.",
+    "appearance": "Appearance",
+    "accent": "Accent color",
+    "accents": {
+      "purple": "Purple",
+      "blue": "Blue",
+      "cyan": "Cyan",
+      "emerald": "Emerald",
+      "pink": "Pink",
+      "graphite": "Graphite"
+    },
+    "transparency": "Transparency",
+    "blur": "Blur",
+    "animations": "Animations",
+    "layout": "Dashboard layout",
+    "layouts": {
+      "balanced": "Balanced",
+      "focus": "Focus",
+      "compact": "Compact"
+    },
+    "preview": "Conceptual preview. In the app, you can use any accent color and arrange each widget yourself.",
+    "p": {
+      "title": "Dashboard",
+      "organized": "Organized",
+      "monitoring": "Monitoring",
+      "active": "Active",
+      "activity": "Activity",
+      "space": "Space",
+      "recent": "Recent",
+      "organize": "Organize"
+    }
+  },
+  "platforms": {
+    "title": "Mac first. Windows later.",
+    "macos": "macOS",
+    "windows": "Windows",
+    "macText": "FlowDesk is designed around macOS: its permissions, its Keychain and its menu bar.",
+    "winText": "Coming in the future. The core already separates the operating system from the rest, but the Windows version hasn’t been written.",
+    "spec": {
+      "chip": "Processor",
+      "chipValue": "Apple Silicon. An Intel build exists, but hasn’t been tested on an Intel Mac yet.",
+      "min": "Requires",
+      "minValue": "macOS {version} or later",
+      "version": "Version",
+      "versionValue": "{version}, in development",
+      "format": "Format",
+      "formatValue": "Mac app (.app)"
+    }
+  },
+  "compare": {
+    "title": "Beyond traditional file management.",
+    "sub": "The same work, by hand and with FlowDesk.",
+    "capability": "Capability",
+    "manual": "Manual organization",
+    "rows": {
+      "classification": {
+        "name": "File classification",
+        "manual": "Manual",
+        "app": "Automatic"
+      },
+      "context": {
+        "name": "Contextual categories",
+        "manual": "Manual decisions",
+        "app": "Intelligent suggestions"
+      },
+      "monitoring": {
+        "name": "Folder monitoring",
+        "manual": "Manual checks",
+        "app": "Configurable automation"
+      },
+      "duplicates": {
+        "name": "Duplicate detection",
+        "manual": "Manual comparison",
+        "app": "Integrated detection"
+      },
+      "history": {
+        "name": "Operation history",
+        "manual": "Limited",
+        "app": "Dedicated history"
+      },
+      "rules": {
+        "name": "Custom rules",
+        "manual": "Repetitive tasks",
+        "app": "Reusable automation"
+      },
+      "storage": {
+        "name": "Storage insights",
+        "manual": "Separate analysis",
+        "app": "Integrated dashboard"
+      }
+    }
+  },
+  "download": {
+    "title": "A cleaner Mac starts here.",
+    "soonTitle": "Coming soon",
+    "soonText": "FlowDesk is still in development and there is no public version yet. There is no waiting list either: when the first release is ready, the download will be on this page.",
+    "earlyText": "FlowDesk is still in development. You can ask to try it before the public release.",
+    "publicText": "Free up your attention. Install FlowDesk and start with a single folder.",
+    "version": "Version",
+    "platform": "Platform",
+    "arch": "Processor",
+    "archValue": "Apple Silicon",
+    "requires": "Requires",
+    "requiresValue": "macOS {version} or later",
+    "notes": "Release notes",
+    "roadmap": "What’s left to do"
+  },
+  "faq": {
+    "title": "Questions, answered plainly.",
+    "items": {
+      "what": {
+        "q": "What is FlowDesk?",
+        "a": "A desktop app that organizes files intelligently. It looks at the folders you choose, works out what each file is and moves it to a sensible place, with a record of everything it did."
+      },
+      "delete": {
+        "q": "Does FlowDesk delete my files?",
+        "a": "No. It never deletes personal files automatically. Even with duplicates, it shows you the copies and leaves the decision to you, in Finder."
+      },
+      "gemini": {
+        "q": "Do I need Gemini to use FlowDesk?",
+        "a": "No. The local engine works on its own, and Gemini is off until you turn it on with your own key."
+      },
+      "free": {
+        "q": "Is Gemini free?",
+        "a": "Google offers free tiers, subject to availability, quotas and conditions that can change. If billing is active on your key’s project, Google may charge for requests. FlowDesk lets you set limits, but can’t guarantee there will be no cost."
+      },
+      "undo": {
+        "q": "Can I undo an organization?",
+        "a": "Yes, from History, for a whole run. Each file returns if it’s still where FlowDesk left it and wasn’t replaced. Edits are kept, and if the old name is taken, the file gets a number. The empty folders that were created stay behind."
+      },
+      "rules": {
+        "q": "Can I create my own rules?",
+        "a": "Yes. Combine conditions such as name, extension, size, age or metadata, choose what happens and set the order. You can also create your own categories."
+      },
+      "projects": {
+        "q": "Does FlowDesk protect coding projects?",
+        "a": "Yes. It recognizes structures such as Git repositories, package.json or Cargo.toml and leaves the whole folder alone. You can add your own exclusions."
+      },
+      "offline": {
+        "q": "Does FlowDesk work offline?",
+        "a": "Yes. Organizing, rules, duplicates, storage, search, history and undo all run on your Mac. Only Gemini needs the internet."
+      },
+      "folder": {
+        "q": "Can FlowDesk organize any folder?",
+        "a": "Any folder you authorize, except those it protects: system folders, apps, libraries and projects. It doesn’t follow symbolic links out of the folder you chose."
+      },
+      "windows": {
+        "q": "Is FlowDesk available for Windows?",
+        "a": "Not yet. Windows is planned for the future and has no date."
+      },
+      "upload": {
+        "q": "Does FlowDesk upload my files?",
+        "a": "Not by default. If you turn on Gemini, you choose the level: names and metadata, a text excerpt, or the full content. Folder paths are never sent."
+      },
+      "portuguese": {
+        "q": "Is FlowDesk available in Portuguese?",
+        "a": "Yes. It starts with European Portuguese and English."
+      }
+    }
+  },
+  "final": {
+    "title": "Give your files a better place to be.",
+    "sub": "Less clutter. More clarity. A workspace that works for you."
+  },
+  "footer": {
+    "tagline": "Your files. In perfect flow.",
+    "product": "Product",
+    "resources": "Resources",
+    "legal": "Legal",
+    "social": "Social",
+    "download": "Download",
+    "roadmap": "Roadmap",
+    "docs": "Documentation",
+    "start": "Getting started",
+    "support": "Support",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "licenses": "Third-party licenses",
+    "rights": "© {year} FlowDesk"
+  },
+  "pages": {
+    "features": {
+      "title": "Features",
+      "intro": "What FlowDesk does today, and how far each part has been checked. This list follows the app’s own progress notes.",
+      "description": "Every FlowDesk feature and its current state."
+    },
+    "status": {
+      "ready": "Implemented and tested",
+      "verify": "Implemented, final checks pending",
+      "planned": "Planned"
+    },
+    "download": {
+      "title": "Download FlowDesk",
+      "description": "Availability, requirements and version of FlowDesk for macOS."
+    },
+    "changelog": {
+      "title": "Changelog",
+      "intro": "Real versions only. Nothing here has been released to the public yet.",
+      "description": "What changed in each version of FlowDesk.",
+      "current": "In development",
+      "added": "New features",
+      "improved": "Improvements",
+      "fixed": "Bug fixes",
+      "security": "Security"
+    },
+    "roadmap": {
+      "title": "Roadmap",
+      "intro": "What’s finished and what’s left to do. There are no dates, because there are none to give.",
+      "description": "Finished and planned work on FlowDesk.",
+      "released": "Finished",
+      "releasedNote": "In version 0.1.0, still in development",
+      "planned": "Planned"
+    },
+    "docs": {
+      "title": "Documentation",
+      "intro": "Short guides to how FlowDesk works.",
+      "description": "Guides to FlowDesk: getting started, organization, automation, Gemini and privacy.",
+      "search": "Search the documentation",
+      "none": "Nothing found for “{query}”. Try another word.",
+      "nav": "Guides",
+      "pager": "Previous and next guide",
+      "onPage": "On this page",
+      "next": "Next",
+      "previous": "Previous"
+    },
+    "support": {
+      "title": "Support",
+      "description": "Answers to common FlowDesk questions, the guides, and how to get in touch.",
+      "intro": "Most answers are in the documentation. Here are some common questions.",
+      "contact": "Contact",
+      "contactText": "Write to us and describe what happened. Don’t include personal files or keys.",
+      "noContact": "There is no public support contact yet, because there is no public version yet. It will be published here with the first release."
+    },
+    "legal": {
+      "updated": "Last updated: {date}",
+      "draft": "This is a working draft. It describes how the product and this site behave today, and it needs legal review before publication."
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "description": "How FlowDesk and this website handle information."
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "description": "Draft terms for FlowDesk and this website."
+    },
+    "licenses": {
+      "title": "Third-party licenses",
+      "description": "Open-source software used by FlowDesk and this website.",
+      "intro": "FlowDesk and this website are built on open-source software. These are the direct dependencies and the license each one declares.",
+      "app": "Desktop app, interface",
+      "core": "Desktop app, Rust core",
+      "site": "This website",
+      "package": "Package",
+      "version": "Version",
+      "license": "License"
+    },
+    "notFound": {
+      "title": "This file seems to be out of flow.",
+      "text": "The page you’re looking for was moved, renamed or never existed."
+    }
+  }
+}
