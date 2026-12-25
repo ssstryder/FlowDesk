@@ -5,7 +5,7 @@ import { EmptyState, QueryView } from "@/components/feedback/states";
 import { Button } from "@/components/ui/Button";
 import { Card, Stat } from "@/components/ui/Card";
 import { SessionStateBadge } from "@/components/widgets/StateBadges";
-import { useOperations, useSessions } from "@/hooks/queries";
+import { useOperations, useSession } from "@/hooks/queries";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { errorText } from "@/lib/errors";
@@ -13,11 +13,16 @@ import type { Session, Task } from "@/types/ipc";
 
 export function ResultView({ task }: { task: Task }) {
   const { t } = useTranslation();
-  const query = useSessions();
+  const { session, searching, list } = useSession(task.resultId);
   return (
-    <QueryView query={query}>
-      {(page) => {
-        const session = page.items.find((s) => s.id === task.resultId);
+    <QueryView
+      query={{
+        data: searching ? undefined : list.items,
+        error: list.error,
+        refetch: list.moreError ? list.retryMore : list.refetch,
+      }}
+    >
+      {() => {
         if (session) return <SessionResult session={session} />;
         return (
           <Card>

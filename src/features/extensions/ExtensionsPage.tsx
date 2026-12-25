@@ -69,13 +69,14 @@ export default function ExtensionsPage() {
     {
       id: "category",
       header: t("common.category"),
-      width: "minmax(0,1.6fr)",
+      width: "minmax(130px,1.6fr)",
       render: (x) => <CategoryLabel id={x.categoryId} full />,
     },
     {
       id: "flags",
       header: t("extensions.behaviour"),
-      width: "minmax(0,1.6fr)",
+      width: "minmax(110px,1.6fr)",
+      drop: 1,
       render: (x) => (
         <span className="flex gap-1">
           {x.overridden && <Badge tone="accent">{t("extensions.changed")}</Badge>}
@@ -89,6 +90,7 @@ export default function ExtensionsPage() {
       id: "rules",
       header: t("nav.rules"),
       width: "60px",
+      drop: 2,
       align: "right",
       render: (x) => (x.ruleCount ? f.num(x.ruleCount) : "–"),
     },

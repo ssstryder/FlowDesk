@@ -1,6 +1,7 @@
 import { Cloud, CloudOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { QueryView } from "@/components/feedback/states";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -17,9 +18,11 @@ export default function PrivacyPage() {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const { fullName } = useCategories();
-  const hasKey = useAiStatus().data?.hasKey ?? false;
+  const status = useAiStatus();
   const { ai } = settings;
-  const sends = ai.enabled && hasKey && ai.privacyLevel > 0;
+  // With Gemini off or level 0 nothing is sent, whatever the status says. Otherwise it depends on the key.
+  const allowed = ai.enabled && ai.privacyLevel > 0;
+  const sends = allowed && !!status.data?.hasKey;
   const Icon = sends ? Cloud : CloudOff;
   const never = [...ai.excludedCategories.map(fullName), ...ai.excludedExtensions.map((e) => `.${e}`)];
   return (
@@ -28,30 +31,36 @@ export default function PrivacyPage() {
         title={t("privacy.nowTitle")}
         actions={<Button onClick={() => void navigate("/ai")}>{t("privacy.change")}</Button>}
       >
-        <div className="flex items-start gap-3">
-          <Icon
-            size={20}
-            className={sends ? "mt-0.5 shrink-0 text-warning-text" : "mt-0.5 shrink-0 text-success-text"}
-            aria-hidden
-          />
-          <div className="space-y-2">
-            <p className="font-medium">{t(sends ? "privacy.sends" : "privacy.nothing")}</p>
-            {sends ? (
-              <>
-                <p className="text-text2">
-                  {t(`ai.levels.${ai.privacyLevel}.body`, { bytes: f.bytes(ai.maxExcerptBytes) })}
-                </p>
-                <p className="text-text2">{t("ai.secrets")}</p>
-                <p className="text-text2">{t("ai.noticeData")}</p>
-                {never.length > 0 && <p className="text-text2">{t("privacy.never", { items: never.join(", ") })}</p>}
-              </>
-            ) : (
-              <p className="text-text2">
-                {t(!ai.enabled ? "privacy.why.disabled" : !hasKey ? "privacy.why.noKey" : "privacy.why.level")}
-              </p>
-            )}
-          </div>
-        </div>
+        <QueryView compact query={allowed ? status : { ...status, data: null }}>
+          {() => (
+            <div className="flex items-start gap-3">
+              <Icon
+                size={20}
+                className={sends ? "mt-0.5 shrink-0 text-warning-text" : "mt-0.5 shrink-0 text-success-text"}
+                aria-hidden
+              />
+              <div className="space-y-2">
+                <p className="font-medium">{t(sends ? "privacy.sends" : "privacy.nothing")}</p>
+                {sends ? (
+                  <>
+                    <p className="text-text2">
+                      {t(`ai.levels.${ai.privacyLevel}.body`, { bytes: f.bytes(ai.maxExcerptBytes) })}
+                    </p>
+                    <p className="text-text2">{t("ai.secrets")}</p>
+                    <p className="text-text2">{t("ai.noticeData")}</p>
+                    {never.length > 0 && (
+                      <p className="text-text2">{t("privacy.never", { items: never.join(", ") })}</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-text2">
+                    {t(!ai.enabled ? "privacy.why.disabled" : allowed ? "privacy.why.noKey" : "privacy.why.level")}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </QueryView>
       </Card>
       <Card title={t("privacy.localTitle")}>
         <dl className="divide-y divide-line">

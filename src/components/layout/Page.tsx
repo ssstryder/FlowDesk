@@ -11,7 +11,7 @@ interface Props {
   width?: "normal" | "wide";
 }
 export const Page = ({ title, description, actions, children, fill, width = "wide" }: Props) => (
-  <div className={cn("h-full", fill ? "flex flex-col overflow-hidden" : "overflow-auto")}>
+  <div className={cn("h-full", fill ? "flex flex-col overflow-x-hidden overflow-y-auto" : "overflow-auto")}>
     <div
       className={cn(
         "mx-auto w-full px-6 pt-5 pb-6",

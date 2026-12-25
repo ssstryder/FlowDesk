@@ -7,6 +7,7 @@ import { TextInput } from "@/components/ui/Fields";
 import { ColorPicker } from "@/components/widgets/ColorPicker";
 import { IconPicker } from "@/components/widgets/IconPicker";
 import { useAction } from "@/hooks/useAction";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import { useCategories } from "@/hooks/useCategories";
 import { api } from "@/services/api";
 
@@ -26,6 +27,7 @@ export function CategoryEditor({ draft, onClose }: { draft: CategoryDraft; onClo
   const [name, setName] = useState(draft.name);
   const [icon, setIcon] = useState(draft.icon);
   const [color, setColor] = useState(draft.color);
+  const close = useUnsaved({ name, icon, color }, onClose);
   const save = useAction(
     () => api.saveCategory({ id: draft.id, parentId: draft.parentId, name: name.trim(), icon, color }),
     { success: t("common.saved"), onSuccess: onClose },
@@ -35,7 +37,7 @@ export function CategoryEditor({ draft, onClose }: { draft: CategoryDraft; onClo
     <Dialog
       title={t(draft.id ? "categories.edit" : "categories.add")}
       description={draft.parentId ? t("categories.inside", { name: categories.fullName(draft.parentId) }) : undefined}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           {draft.resettable && (
@@ -43,7 +45,7 @@ export function CategoryEditor({ draft, onClose }: { draft: CategoryDraft; onClo
               {t("categories.restoreName")}
             </Button>
           )}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={close}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={!name.trim()} busy={save.isPending} onClick={() => save.mutate()}>
             {t("common.save")}
           </Button>

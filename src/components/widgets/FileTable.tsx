@@ -1,7 +1,7 @@
 import { FileSearch, ShieldCheck } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { EmptyState, ErrorState, LoadingState } from "@/components/feedback/states";
+import { EmptyState, ErrorState, LoadMoreError, LoadingState } from "@/components/feedback/states";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { VirtualTable, type Column, type Sort } from "@/components/ui/VirtualTable";
 import { useFiles } from "@/hooks/queries";
@@ -49,7 +49,7 @@ export function FileTable({
       {
         id: "name",
         header: t("common.name"),
-        width: "minmax(0,3fr)",
+        width: "minmax(140px,3fr)",
         sortable: true,
         render: (x) => (
           <span className="flex min-w-0 items-center gap-2" title={tildify(x.path)}>
@@ -62,19 +62,22 @@ export function FileTable({
       {
         id: "location",
         header: t("common.location"),
-        width: "minmax(0,1fr)",
+        width: "minmax(90px,1fr)",
+        drop: 3,
         render: (x) => <span className="text-text2">{locationName(x.locationId)}</span>,
       },
       {
         id: "category",
         header: t("common.category"),
-        width: "minmax(0,1.1fr)",
+        width: "minmax(100px,1.1fr)",
+        drop: 2,
         render: (x) => <CategoryLabel id={x.categoryId} />,
       },
       {
         id: dateColumn,
         header: t(`files.date.${dateColumn}`),
         width: "110px",
+        drop: 1,
         sortable: true,
         render: (x) => (
           <span className="text-text2 tabular-nums">
@@ -122,6 +125,7 @@ export function FileTable({
         onQuickLook={(x) => actions.quickLook(x.path)}
         onEndReached={onEnd}
       />
+      <LoadMoreError list={files} />
     </>
   );
 }

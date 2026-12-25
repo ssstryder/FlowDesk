@@ -43,6 +43,23 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
+/** Shown after the rows already loaded when a later page fails. */
+export function LoadMoreError({ list }: { list: { moreError: unknown; retryMore: () => void; loadingMore: boolean } }) {
+  const { t } = useTranslation();
+  if (!list.moreError) return null;
+  return (
+    <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2">
+      <CircleAlert size={15} className="shrink-0 text-error-text" aria-hidden />
+      <p className="selectable min-w-0 flex-1">
+        {t("common.loadMoreFailed")} <span className="text-text2">{errorText(t, list.moreError)}</span>
+      </p>
+      <Button icon={RotateCw} busy={list.loadingMore} onClick={list.retryMore}>
+        {t("common.retry")}
+      </Button>
+    </div>
+  );
+}
+
 export function LoadingState({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
   return (

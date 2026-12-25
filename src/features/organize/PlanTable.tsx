@@ -39,7 +39,7 @@ export function PlanTable({ rows, sort, onSort, locationId, onCategory, dragId }
     {
       id: "name",
       header: t("common.name"),
-      width: "minmax(0,2fr)",
+      width: "minmax(140px,2fr)",
       sortable: true,
       render: (i) => (
         <span className="flex min-w-0 items-center gap-1.5" title={tildify(i.sourcePath)}>
@@ -55,7 +55,7 @@ export function PlanTable({ rows, sort, onSort, locationId, onCategory, dragId }
     {
       id: "destination",
       header: t("organize.destination"),
-      width: "minmax(0,1.5fr)",
+      width: "minmax(120px,1.5fr)",
       sortable: true,
       render: (i) =>
         i.destPath ? (
@@ -69,7 +69,7 @@ export function PlanTable({ rows, sort, onSort, locationId, onCategory, dragId }
     {
       id: "category",
       header: t("common.category"),
-      width: "minmax(0,1.1fr)",
+      width: "minmax(94px,1.1fr)",
       render: (i) =>
         canOverride(i) ? (
           <CategorySelect
@@ -89,6 +89,7 @@ export function PlanTable({ rows, sort, onSort, locationId, onCategory, dragId }
       id: "confidence",
       header: t("organize.confidence"),
       width: "76px",
+      drop: 2,
       align: "right",
       sortable: true,
       render: (i) => (i.confidence === null ? "–" : f.percent(i.confidence)),
@@ -96,7 +97,8 @@ export function PlanTable({ rows, sort, onSort, locationId, onCategory, dragId }
     {
       id: "reason",
       header: t("organize.reason"),
-      width: "minmax(0,1.3fr)",
+      width: "minmax(110px,1.3fr)",
+      drop: 3,
       render: (i) => {
         const text = t(`reasons.${i.reason.code}`, { ...i.reason.params, defaultValue: i.reason.code });
         return (
@@ -110,6 +112,7 @@ export function PlanTable({ rows, sort, onSort, locationId, onCategory, dragId }
       id: "size",
       header: t("common.size"),
       width: "76px",
+      drop: 4,
       align: "right",
       sortable: true,
       render: (i) => f.bytes(i.size),

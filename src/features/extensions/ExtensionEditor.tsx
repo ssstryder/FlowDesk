@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Switch, TextInput } from "@/components/ui/Fields";
 import { CategorySelect } from "@/components/widgets/CategorySelect";
 import { useAction } from "@/hooks/useAction";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import { useCategories } from "@/hooks/useCategories";
 import { api } from "@/services/api";
 import type { ExtensionInfo } from "@/types/ipc";
@@ -30,6 +31,7 @@ export function ExtensionEditor({ value, onClose }: { value: ExtensionInfo; onCl
   const { t } = useTranslation();
   const categories = useCategories();
   const [x, setX] = useState(value);
+  const close = useUnsaved(x, onClose);
   const isNew = value.extension === "";
   const extension = x.extension.trim().replace(/^\./, "").toLowerCase();
   const save = useAction(
@@ -52,7 +54,7 @@ export function ExtensionEditor({ value, onClose }: { value: ExtensionInfo; onCl
     <Dialog
       title={isNew ? t("extensions.add") : `.${value.extension}`}
       description={value.mime ?? undefined}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           {value.overridden && (
@@ -60,7 +62,7 @@ export function ExtensionEditor({ value, onClose }: { value: ExtensionInfo; onCl
               {t("extensions.useDefault")}
             </Button>
           )}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={close}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             disabled={!extension || !x.categoryId}

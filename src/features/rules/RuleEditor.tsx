@@ -7,6 +7,7 @@ import { Checkbox, TextInput } from "@/components/ui/Fields";
 import { PathText } from "@/components/ui/PathText";
 import { useLocations } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import { useFormat } from "@/hooks/useFormat";
 import { ruleProblems } from "@/lib/ruleModel";
 import { api } from "@/services/api";
@@ -22,6 +23,7 @@ export function RuleEditor({ initial, onClose }: { initial: RuleInput; onClose: 
     const { id, name, description, enabled, locationIds, match, conditions, actions } = initial;
     return { id, name, description, enabled, locationIds, match, conditions, actions };
   });
+  const close = useUnsaved(rule, onClose);
   const [touched, setTouched] = useState(false);
   const test = useAction(api.testRule);
   const save = useAction(api.saveRule, { success: t("rules.saved"), onSuccess: onClose });
@@ -37,7 +39,7 @@ export function RuleEditor({ initial, onClose }: { initial: RuleInput; onClose: 
     <Dialog
       size="xl"
       title={t(rule.id ? "rules.edit" : "rules.add")}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           {touched && problems.length > 0 && (
@@ -53,7 +55,7 @@ export function RuleEditor({ initial, onClose }: { initial: RuleInput; onClose: 
           >
             {t("rules.test")}
           </Button>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={close}>{t("common.cancel")}</Button>
           <Button variant="primary" busy={save.isPending} onClick={submit}>
             {t("common.save")}
           </Button>

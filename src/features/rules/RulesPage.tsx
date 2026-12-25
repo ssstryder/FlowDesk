@@ -1,13 +1,13 @@
 import { Download, Plus, Upload, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
 import { EmptyState, QueryView } from "@/components/feedback/states";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/Button";
 import { SortableItem, SortableList } from "@/components/ui/SortableList";
 import { useRules } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
+import { useRouteState } from "@/hooks/useRouteState";
 import { emptyRule, type RulePrefillState } from "@/lib/ruleDefaults";
 import { api } from "@/services/api";
 import type { Rule, RuleInput } from "@/types/ipc";
@@ -18,8 +18,8 @@ import { RuleRow } from "./RuleRow";
 export default function RulesPage() {
   const { t } = useTranslation();
   const query = useRules();
-  const prefill = (useLocation().state as RulePrefillState | null)?.prefill;
-  const [editing, setEditing] = useState<RuleInput | null>(prefill ?? null);
+  const [editing, setEditing] = useState<RuleInput | null>(null);
+  useRouteState<RulePrefillState>(({ prefill }) => prefill && setEditing(prefill));
   const [order, setOrder] = useState<string[] | null>(null);
   const reorder = useAction(api.reorderRules, { onSuccess: () => void query.refetch().then(() => setOrder(null)) });
   const exportAll = useAction(() => api.exportRules(), { success: (ok) => (ok ? t("common.exported") : null) });

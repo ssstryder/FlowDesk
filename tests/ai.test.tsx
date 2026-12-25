@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fail } from "./mock/backend";
-import { emptyState } from "./mock/state";
+import { demoState, emptyState } from "./mock/state";
 import { renderApp } from "./render";
 
 const KEY = "test-key-not-real-1234";
@@ -52,5 +52,33 @@ describe("Gemini settings", () => {
     await waitFor(() =>
       expect(backend.state.boot.settings.ai).toMatchObject({ privacyLevel: 2, fullContentAcknowledged: false }),
     );
+  });
+});
+
+describe("privacy status", () => {
+  const withGemini = (privacyLevel: number) => {
+    const state = demoState();
+    Object.assign(state.boot.settings.ai, { enabled: true, privacyLevel });
+    return state;
+  };
+  const NOTHING = "No data from your files is sent";
+
+  it("does not promise that nothing is sent while the status is unknown", async () => {
+    let answer: () => void = () => undefined;
+    const pending = new Promise<never>((_, reject) => (answer = () => reject({ code: "internal", message: "x" })));
+    renderApp("/privacy", withGemini(1), (b) => b.override("ai_status", () => pending));
+    await screen.findByRole("heading", { level: 1, name: "Privacy" });
+    expect(screen.getByRole("button", { name: "Checking Gemini’s status…" })).toBeInTheDocument();
+    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+    answer();
+    expect(await screen.findByRole("button", { name: "Couldn’t check Gemini’s status" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+  });
+
+  it("says so at once when the privacy level is 0", async () => {
+    renderApp("/privacy", withGemini(0), (b) => b.override("ai_status", () => new Promise(() => undefined)));
+    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
+    expect(screen.getByText("The privacy level is set to 0.")).toBeInTheDocument();
   });
 });

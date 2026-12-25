@@ -1,7 +1,7 @@
 import { FolderSearch, Info, ListChecks, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { EmptyState, ErrorState, LoadingState } from "@/components/feedback/states";
+import { EmptyState, ErrorState, LoadMoreError, LoadingState } from "@/components/feedback/states";
 import { Toolbar } from "@/components/layout/Page";
 import { Select } from "@/components/ui/Fields";
 import { Menu } from "@/components/ui/Menu";
@@ -45,21 +45,22 @@ export function OperationsView({ sessionId }: { sessionId?: string }) {
     {
       id: "date",
       header: t("common.date"),
-      width: "146px",
+      width: "134px",
       sortable: true,
       render: (o) => <span className="text-text2 tabular-nums">{f.dateTime(o.createdAt)}</span>,
     },
     {
       id: "name",
       header: t("common.name"),
-      width: "minmax(0,1.5fr)",
+      width: "minmax(140px,1.5fr)",
       sortable: true,
       render: (o) => <span title={o.originalName}>{o.finalName}</span>,
     },
     {
       id: "from",
       header: t("history.from"),
-      width: "minmax(0,1.2fr)",
+      width: "minmax(110px,1.2fr)",
+      drop: 2,
       render: (o) => (
         <span className="text-text2" title={tildify(o.sourcePath)}>
           {tildify(dirname(o.sourcePath))}
@@ -69,7 +70,7 @@ export function OperationsView({ sessionId }: { sessionId?: string }) {
     {
       id: "to",
       header: t("history.to"),
-      width: "minmax(0,1.2fr)",
+      width: "minmax(120px,1.2fr)",
       render: (o) => (
         <span className="text-text2" title={tildify(o.destPath)}>
           {tildify(dirname(o.destPath))}
@@ -79,19 +80,22 @@ export function OperationsView({ sessionId }: { sessionId?: string }) {
     {
       id: "category",
       header: t("common.category"),
-      width: "minmax(0,1fr)",
+      width: "minmax(100px,1fr)",
+      drop: 3,
       render: (o) => <CategoryLabel id={o.categoryId} />,
     },
     {
       id: "state",
       header: t("common.status"),
-      width: "minmax(0,1fr)",
+      width: "minmax(100px,1fr)",
+      drop: 1,
       render: (o) => <OpStateBadge state={o.state} />,
     },
     {
       id: "size",
       header: t("common.size"),
       width: "76px",
+      drop: 4,
       align: "right",
       sortable: true,
       render: (o) => f.bytes(o.size),
@@ -153,17 +157,20 @@ export function OperationsView({ sessionId }: { sessionId?: string }) {
       ) : ops.items.length === 0 ? (
         <EmptyState icon={ListChecks} title={t(query || state || categoryId ? "history.noMatch" : "dashboard.noOps")} />
       ) : (
-        <VirtualTable
-          className="flex-1"
-          label={t("history.files")}
-          columns={columns}
-          rows={ops.items}
-          rowKey={(o) => o.id}
-          sort={sort}
-          onSort={setSort}
-          onActivate={setDetail}
-          onEndReached={ops.loadMore}
-        />
+        <>
+          <VirtualTable
+            className="flex-1"
+            label={t("history.files")}
+            columns={columns}
+            rows={ops.items}
+            rowKey={(o) => o.id}
+            sort={sort}
+            onSort={setSort}
+            onActivate={setDetail}
+            onEndReached={ops.loadMore}
+          />
+          <LoadMoreError list={ops} />
+        </>
       )}
       {detail && <OperationDialog operation={detail} onClose={() => setDetail(null)} />}
     </>

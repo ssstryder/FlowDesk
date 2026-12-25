@@ -2,7 +2,7 @@ import { CopyCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Notice } from "@/components/feedback/Notice";
-import { EmptyState, ErrorState, LoadingState, QueryView } from "@/components/feedback/states";
+import { EmptyState, ErrorState, LoadMoreError, LoadingState, QueryView } from "@/components/feedback/states";
 import { Card, Stat } from "@/components/ui/Card";
 import { InfiniteList } from "@/components/ui/InfiniteList";
 import { useDuplicateGroups, useDuplicateSummary } from "@/hooks/queries";
@@ -63,6 +63,7 @@ function Groups() {
       {groups.items.map((g) => (
         <DuplicateGroupCard key={g.id} group={g} />
       ))}
+      <LoadMoreError list={groups} />
     </InfiniteList>
   );
 }

@@ -7,12 +7,14 @@ import { Switch, TextInput } from "@/components/ui/Fields";
 import { CategoryPicker } from "@/components/widgets/CategoryPicker";
 import { ExclusionEditor } from "@/components/widgets/ExclusionEditor";
 import { useAction } from "@/hooks/useAction";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import { api } from "@/services/api";
 import type { ProtectionProfile } from "@/types/ipc";
 
 export function ProfileEditor({ initial, onClose }: { initial: ProtectionProfile; onClose: () => void }) {
   const { t } = useTranslation();
   const [p, setP] = useState(initial);
+  const close = useUnsaved(p, onClose);
   const save = useAction(() => api.saveProfile({ ...p, name: p.name.trim() }), {
     success: t("common.saved"),
     onSuccess: onClose,
@@ -21,10 +23,10 @@ export function ProfileEditor({ initial, onClose }: { initial: ProtectionProfile
     <Dialog
       size="lg"
       title={t(p.id ? "profiles.edit" : "profiles.add")}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={close}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={!p.name.trim()} busy={save.isPending} onClick={() => save.mutate()}>
             {t("common.save")}
           </Button>

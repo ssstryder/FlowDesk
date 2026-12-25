@@ -1,11 +1,12 @@
 import { FileJson, Table2, Undo2, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { ErrorState, LoadingState, LoadMoreError } from "@/components/feedback/states";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/Button";
 import { Menu } from "@/components/ui/Menu";
 import { Segmented } from "@/components/ui/Segmented";
-import { useSessions } from "@/hooks/queries";
+import { useSession } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
 import { useUndo } from "@/hooks/useUndo";
 import { api } from "@/services/api";
@@ -16,12 +17,11 @@ import { SessionsView } from "./SessionsView";
 export default function HistoryPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const sessions = useSessions();
   const undo = useUndo();
   const exportHistory = useAction(api.exportHistory, { success: (ok) => (ok ? t("common.exported") : null) });
   const sessionId = params.get("session");
   const tab = params.get("tab") === "files" ? "files" : "sessions";
-  const session = sessions.data?.items.find((s) => s.id === sessionId);
+  const { session, searching, list } = useSession(sessionId);
   return (
     <Page
       fill
@@ -44,7 +44,7 @@ export default function HistoryPage() {
           <Button
             icon={Undo2}
             busy={undo.busy}
-            disabled={!sessions.data?.items.some((s) => s.undoable > 0)}
+            disabled={!list.items?.some((s) => s.undoable > 0) && !list.hasMore}
             onClick={undo.last}
           >
             {t("history.undoLast")}
@@ -54,6 +54,14 @@ export default function HistoryPage() {
     >
       {session ? (
         <SessionDetail session={session} onBack={() => setParams({})} />
+      ) : searching ? (
+        list.error && !list.items ? (
+          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        ) : list.moreError ? (
+          <LoadMoreError list={list} />
+        ) : (
+          <LoadingState />
+        )
       ) : (
         <>
           <Segmented

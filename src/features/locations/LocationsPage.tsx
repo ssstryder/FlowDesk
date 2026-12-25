@@ -1,7 +1,6 @@
 import { FolderPlus, LayoutGrid, List } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
 import { EmptyState, QueryView } from "@/components/feedback/states";
 import { Page } from "@/components/layout/Page";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Segmented } from "@/components/ui/Segmented";
 import { StandardLocations } from "@/components/widgets/StandardLocations";
 import { useLocations } from "@/hooks/queries";
+import { useRouteState } from "@/hooks/useRouteState";
 import { cn } from "@/lib/cn";
 import { LocationCard } from "./LocationCard";
 import { LocationEditor } from "./LocationEditor";
@@ -16,9 +16,9 @@ import { LocationEditor } from "./LocationEditor";
 export default function LocationsPage() {
   const { t } = useTranslation();
   const query = useLocations();
-  const state = useLocation().state as { edit?: string } | null;
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(state?.edit ?? null);
+  const [editing, setEditing] = useState<string | null>(null);
+  useRouteState<{ edit?: string }>(({ edit }) => edit && setEditing(edit));
   const [view, setView] = useState<"cards" | "list">("cards");
   const current = query.data?.find((l) => l.id === editing);
   const addButton = (

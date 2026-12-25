@@ -4,13 +4,13 @@ import { useCategories } from "@/hooks/useCategories";
 import { cn } from "@/lib/cn";
 import { CategoryLabel } from "@/components/widgets/CategoryLabel";
 
-export function CategoryDropPanel() {
+export function CategoryDropPanel({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { flat } = useCategories();
   return (
     <aside
       aria-label={t("organize.dropPanel")}
-      className="card flex w-[210px] shrink-0 flex-col overflow-hidden max-[1050px]:w-[170px]"
+      className={cn("card flex w-[210px] shrink-0 flex-col overflow-hidden max-[1050px]:w-[170px]", className)}
     >
       <p className="border-b border-line px-3 py-2 text-sm text-text2">{t("organize.dropHint")}</p>
       <ul className="min-h-0 flex-1 overflow-auto p-1.5">

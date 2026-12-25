@@ -15,8 +15,10 @@ import { useAction } from "@/hooks/useAction";
 import { useCategories } from "@/hooks/useCategories";
 import { useFormat } from "@/hooks/useFormat";
 import { useLocationName } from "@/hooks/useLocationName";
+import { cn } from "@/lib/cn";
 import { api } from "@/services/api";
 import { confirm } from "@/stores/confirm";
+import { useUi } from "@/stores/ui";
 import type { Plan } from "@/types/ipc";
 import { CategoryDropPanel } from "./CategoryDropPanel";
 import { canOverride, filterPlan, sortPlan, type PlanFilter } from "./planFilter";
@@ -39,6 +41,8 @@ export function PlanView({ plan, locationId, onBack }: { plan: Plan; locationId:
   });
   const [sort, setSort] = useState<Sort>({ id: "destination", desc: false });
   const [panel, setPanel] = useState(true);
+  // Beside the preview a narrow window has no room for the panel; the table's category column still changes them.
+  const hidePanel = useUi((s) => s.preview) ? "max-[1100px]:hidden" : undefined;
   const [dragging, setDragging] = useState<string | null>(null);
   const rows = useMemo(() => sortPlan(filterPlan(plan.items, filter), sort.id, sort.desc), [plan.items, filter, sort]);
 
@@ -119,7 +123,7 @@ export function PlanView({ plan, locationId, onBack }: { plan: Plan; locationId:
           label={t("organize.searchPlan")}
         />
         <Button
-          className="ml-auto"
+          className={cn("ml-auto", hidePanel)}
           variant="ghost"
           icon={PanelRight}
           aria-pressed={panel}
@@ -138,7 +142,7 @@ export function PlanView({ plan, locationId, onBack }: { plan: Plan; locationId:
           if (over) setCategory(Number(String(active.id).slice(5)), String(over.id));
         }}
       >
-        <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex min-h-44 flex-1 gap-3">
           {rows.length === 0 ? (
             <div className="card flex-1">
               <EmptyState
@@ -157,7 +161,7 @@ export function PlanView({ plan, locationId, onBack }: { plan: Plan; locationId:
               dragId={(i) => (canOverride(i) ? `item-${i.id}` : null)}
             />
           )}
-          {panel && <CategoryDropPanel />}
+          {panel && <CategoryDropPanel className={hidePanel} />}
         </div>
         <DragOverlay dropAnimation={null}>
           {dragging && (

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { IconButton } from "@/components/ui/Button";
 import { useAiStatus } from "@/hooks/queries";
 import { useMonitoring } from "@/hooks/useMonitoring";
+import { useSettings } from "@/hooks/useSettings";
 import { cn } from "@/lib/cn";
 import type { AiStatus } from "@/types/ipc";
 
@@ -36,10 +37,13 @@ export function MonitoringToggle() {
 export function AiIndicator() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const state = useAiStatus().data?.state ?? "disabled";
+  const { settings } = useSettings();
+  const { data, error } = useAiStatus();
+  const state = data?.state ?? (settings.ai.enabled ? null : "disabled");
+  const label = state ? t(`ai.state.${state}`) : t(error ? "ai.statusFailed" : "ai.statusLoading");
   return (
-    <IconButton icon={Bot} label={t(`ai.state.${state}`)} onClick={() => void navigate("/ai")}>
-      <span className={cn(dot, AI_DOT[state])} />
+    <IconButton icon={Bot} label={label} onClick={() => void navigate("/ai")}>
+      <span className={cn(dot, state ? AI_DOT[state] : error ? "bg-error" : "bg-text3")} />
     </IconButton>
   );
 }

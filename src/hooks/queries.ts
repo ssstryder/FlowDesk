@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { api } from "@/services/api";
 import type { Events, FileFilter, OperationFilter, Page } from "@/types/ipc";
 
@@ -17,8 +18,6 @@ export const useRules = () => useQuery({ queryKey: ["rules"], queryFn: api.rules
 export const useRuleConflicts = () => useQuery({ queryKey: ["ruleConflicts"], queryFn: api.ruleConflicts });
 export const usePlan = (id: string | null) =>
   useQuery({ queryKey: ["plan", id], queryFn: () => api.plan(id!), enabled: id !== null, staleTime: Infinity });
-export const useSessions = (limit = 200) =>
-  useQuery({ queryKey: ["sessions", limit], queryFn: () => api.sessions(0, limit) });
 export const useRecovery = () => useQuery({ queryKey: ["recovery"], queryFn: api.recoveryItems });
 export const useStorage = () => useQuery({ queryKey: ["storage"], queryFn: api.storage });
 export const useStorageChildren = (path: string | null) =>
@@ -77,8 +76,14 @@ function usePaged<T>(
     isPending: query.isPending,
     error: query.error,
     refetch: query.refetch,
+    hasMore: query.hasNextPage,
+    /** A later page failed. Loading stops until the user retries. */
+    moreError: query.isFetchNextPageError ? query.error : null,
+    retryMore: () => void query.fetchNextPage(),
+    loadingMore: query.isFetchingNextPage,
     loadMore: () => {
-      if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+      // Asking during a refetch would cancel it.
+      if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) void query.fetchNextPage();
     },
   };
 }
@@ -88,6 +93,17 @@ export const useFiles = (filter: Omit<FileFilter, "offset" | "limit">) =>
   usePaged(["files", filter], (offset, limit) => api.files({ ...filter, offset, limit }));
 export const useOperations = (filter: Omit<OperationFilter, "offset" | "limit">) =>
   usePaged(["operations", filter], (offset, limit) => api.operations({ ...filter, offset, limit }));
+export const useSessions = () => usePaged(["sessions"], api.sessions, 200);
+/** One session by id. The backend only lists them, so older pages load until it appears. */
+export function useSession(id: string | null) {
+  const list = useSessions();
+  const session = list.items?.find((s) => s.id === id);
+  const searching = id !== null && !session && (list.items === undefined || list.hasMore);
+  useEffect(() => {
+    if (searching) list.loadMore();
+  });
+  return { session, searching, list };
+}
 export const useDuplicateGroups = () => usePaged(["duplicates", "groups"], api.duplicateGroups, 50);
 export const useSimilarGroups = () => usePaged(["similar", "groups"], api.similarGroups, 50);
 

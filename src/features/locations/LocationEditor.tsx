@@ -10,6 +10,7 @@ import { IconPicker } from "@/components/widgets/IconPicker";
 import { WatchEditor } from "@/components/widgets/WatchEditor";
 import { useProfiles } from "@/hooks/queries";
 import { useAction } from "@/hooks/useAction";
+import { useUnsaved } from "@/hooks/useUnsaved";
 import { useProfileName } from "@/hooks/useProfileName";
 import { api } from "@/services/api";
 import type { Location, LocationSettings } from "@/types/ipc";
@@ -26,6 +27,7 @@ export function LocationEditor({ location: l, onClose }: { location: Location; o
   const [icon, setIcon] = useState(l.icon);
   const [enabled, setEnabled] = useState(l.enabled);
   const [s, setS] = useState<LocationSettings>(l.settings);
+  const close = useUnsaved({ name, icon, enabled, s }, onClose);
   const set = (patch: Partial<LocationSettings>) => setS((v) => ({ ...v, ...patch }));
   const save = useAction(() => api.updateLocation(l.id, { name: name.trim(), icon, enabled, settings: s }), {
     success: t("common.saved"),
@@ -36,11 +38,11 @@ export function LocationEditor({ location: l, onClose }: { location: Location; o
     <Dialog
       size="lg"
       title={l.name}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           {incomplete && <span className="mr-auto text-warning-text">{t("locations.needsDestination")}</span>}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={close}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             disabled={!name.trim() || incomplete}
