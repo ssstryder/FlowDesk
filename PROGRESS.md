@@ -36,14 +36,17 @@ Desempenho com 1000 ficheiros sintéticos: simular 0,12 s, organizar 0,84 s, ind
 - Simular, organizar e anular, em inglês: conteúdo e localização iguais ao original; um projeto Git ficou intacto.
 - Temas claro e escuro, menu da aplicação, fecho para segundo plano, instância única e saída limpa.
 - Duração lida em MP4, MOV e M4A criados pelo macOS.
+- Em português: configuração inicial, mapa do disco e limpeza. Cancelar não move nada; confirmar envia para o Lixo verdadeiro.
+- Seletor da pasta das cópias, com a cópia seguinte gravada na pasta escolhida.
+- Painel da barra de menus: abre com um clique no ícone e fecha ao clicar fora.
+- Arrastar um ficheiro do Finder: a app pergunta o que fazer e nada é movido.
+- Quick Look com a tecla Espaço.
+- Notificações nativas: o macOS aceita-as e guarda-as na Central de Notificações (confirmado nos registos do sistema). A faixa no ecrã não foi observada.
 
 A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é válida. Só a versão Apple Silicon foi aberta.
 
 ## Implementado, por verificar à mão
-- Abrir o painel com um clique no ícone da barra de menus (o conteúdo do painel já é testado).
-- Diálogo de confirmação e Lixo verdadeiro no mapa do disco (os testes usam um Lixo simulado).
-- Seletor da pasta dos backups.
-- Notificações nativas, arranque automático, arrastar ficheiros do Finder e Quick Look.
+- Arranque automático com o Mac e faixa das notificações no ecrã.
 - Chave no Porta-chaves real e qualquer pedido real à Gemini. O modelo `gemini-3.5-flash-lite` consta da documentação da Google.
 - Pedidos de permissão do macOS para Secretária, Documentos e Transferências reais.
 - Execução num Mac Intel.
@@ -57,6 +60,7 @@ A versão universal (Apple Silicon e Intel) compila e a assinatura ad hoc é vá
 ## Problemas encontrados
 - A primeira simulação do teste de ponta a ponta ignorou todos os ficheiros: tinham segundos de vida e a proteção de ficheiros em escrita funcionou.
 - O botão que mostrava um backup no Finder falhava sempre, porque a pasta dos backups não é uma localização autorizada. Tem agora um comando próprio.
+- A confirmação da limpeza aparecia solta, fora da janela da app, e podia passar despercebida. Os diálogos nativos estão agora presos à janela principal.
 
 ## Incompleto
 - `cargo audit` e fuzzing dos leitores de formatos.

@@ -1,6 +1,6 @@
 //! Comandos IPC. Cada um faz uma só operação e valida os argumentos no núcleo.
 //! Não existe nenhum comando genérico para ler, escrever, executar ou abrir endereços arbitrários.
-use crate::{shell, windows};
+use crate::{shell, windows, windows::MAIN};
 use flowdesk_core::ai::{AiModel, AiService, AiStatus, AiUsageDay};
 use flowdesk_core::archives::ArchiveInfo;
 use flowdesk_core::backup::{BackupFolder, BackupInfo, ImportPreview};
@@ -20,9 +20,9 @@ use flowdesk_core::tasks::Task;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons, MessageDialogKind};
 
 type E<'a> = State<'a, Arc<Engine>>;
 const MAX_IMPORT: u64 = 32 << 20;
@@ -30,19 +30,27 @@ const MAX_IMPORT: u64 = 32 << 20;
 fn version(app: &AppHandle) -> String {
     app.package_info().version.to_string()
 }
+/// Os diálogos ficam presos à janela principal; soltos, o macOS mostra-os fora da aplicação e podem passar despercebidos.
+fn file_dialog(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
+    let d = app.dialog().file();
+    match app.get_webview_window(MAIN) {
+        Some(w) => d.set_parent(&w),
+        None => d,
+    }
+}
 fn pick_folder(app: &AppHandle) -> Option<PathBuf> {
-    app.dialog().file().blocking_pick_folder()?.into_path().ok()
+    file_dialog(app).blocking_pick_folder()?.into_path().ok()
 }
 /// Guarda dados num ficheiro escolhido num diálogo nativo. `false` se o utilizador cancelar.
 fn save(app: &AppHandle, name: &str, ext: &str, data: &[u8]) -> Result<bool> {
-    let picked = app.dialog().file().set_file_name(format!("{name}.{ext}")).add_filter(ext.to_uppercase(), &[ext]).blocking_save_file();
+    let picked = file_dialog(app).set_file_name(format!("{name}.{ext}")).add_filter(ext.to_uppercase(), &[ext]).blocking_save_file();
     match picked.and_then(|p| p.into_path().ok()) {
         Some(p) => write_file(&p, data).map(|()| true),
         None => Ok(false),
     }
 }
 fn open_json(app: &AppHandle) -> Result<Option<Vec<u8>>> {
-    let Some(p) = app.dialog().file().add_filter("JSON", &["json"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let Some(p) = file_dialog(app).add_filter("JSON", &["json"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
     if std::fs::metadata(&p)?.len() > MAX_IMPORT {
         return err("import_invalid", "ficheiro demasiado grande");
     }
@@ -354,7 +362,10 @@ pub fn space_reveal(e: E, scan_id: String, id: u32) -> Result<()> {
 #[tauri::command(async)]
 pub fn space_trash(app: AppHandle, e: E, scan_id: String, ids: Vec<u32>) -> Result<Option<SpaceTrashOutcome>> {
     let (title, body, ok, cancel) = e.space_trash_prompt(&scan_id, &ids)?;
-    let yes = app.dialog().message(body).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok, cancel)).blocking_show();
+    // Sem a janela à vista não há onde pedir a confirmação.
+    let Some(w) = app.get_webview_window(MAIN) else { return Ok(None) };
+    let ask = app.dialog().message(body).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok, cancel));
+    let yes = ask.parent(&w).blocking_show();
     yes.then(|| e.space_trash(&scan_id, &ids)).transpose()
 }
 #[tauri::command(async)]

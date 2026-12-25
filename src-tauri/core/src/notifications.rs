@@ -139,7 +139,7 @@ fn native_text(kind: &str, p: &BTreeMap<String, String>, pt: bool) -> (String, S
         ("ai_connection", false) => ("Gemini connection failed", "Organising continues with the local engine.".into()),
         ("recovery_needed", true) => ("Recuperação necessária", "Há operações interrompidas para rever.".into()),
         ("recovery_needed", false) => ("Recovery needed", "Some interrupted operations need review.".into()),
-        ("backup_done", true) => ("Backup concluído", String::new()),
+        ("backup_done", true) => ("Cópia de segurança concluída", String::new()),
         ("backup_done", false) => ("Backup finished", String::new()),
         (_, true) => ("Ocorreu um erro", String::new()),
         (_, false) => ("Something went wrong", String::new()),
