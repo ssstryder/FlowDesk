@@ -5,7 +5,7 @@
 //!   introduzido a meio não desvia a operação;
 //! - o destino é criado com `RENAME_EXCL`: nunca se substitui um ficheiro, mesmo com processos concorrentes;
 //! - entre volumes, a origem só é removida depois de a cópia estar persistida e verificada por hash.
-use crate::errors::{AppError, Result, err};
+use crate::errors::Result;
 use crate::platform::Identity;
 use std::path::{Path, PathBuf};
 
@@ -54,6 +54,7 @@ pub struct MoveOutcome {
     pub renamed: bool,
 }
 
+#[cfg(unix)]
 const MAX_ATTEMPTS: u32 = 10_000;
 
 #[cfg(unix)]
@@ -62,6 +63,7 @@ pub use imp::{exclusive_rename, move_file, remove_verified};
 #[cfg(unix)]
 mod imp {
     use super::*;
+    use crate::errors::{AppError, err};
     use crate::filesystem::{hashing, names, paths};
     use rustix::fd::{AsFd, OwnedFd};
     use rustix::fs::{AtFlags, FileType, Mode, OFlags, RenameFlags, Stat};

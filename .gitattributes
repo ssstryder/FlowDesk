@@ -1,0 +1,6 @@
+# LF em todos os sistemas: o build.rs e os testes de contrato procuram texto com quebras de linha exatas.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary

@@ -34,6 +34,7 @@ fn organizes_by_type_and_name_and_undoes_everything() {
 }
 
 #[test]
+#[cfg(unix)]
 fn protected_content_is_never_touched() {
     use std::os::unix::fs::symlink;
     let e = Env::new();

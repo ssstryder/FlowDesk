@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "windows/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um push novo cancela a verificação anterior do mesmo ramo: o repositório é privado e os minutos contam.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Rust estável
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run build
+      - name: Contrato, tipos, lint e todos os testes
+        run: npm run check
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Rust estável
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+        shell: bash
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run lint:rust
+      - name: Compilar a app e os testes
+        run: cargo test --workspace --no-run --manifest-path src-tauri/Cargo.toml
+      - name: Contrato IPC e testes de unidade
+        run: cargo test --workspace --lib --bins --test contract --manifest-path src-tauri/Cargo.toml
+      # O motor ainda recusa mover ficheiros no Windows, por isso estas falhas são esperadas e não reprovam o CI.
+      # Quando existirem `platform/windows.rs` e a versão Windows de `filesystem/mover`, retirar `continue-on-error`.
+      - name: Testes do motor (informativo até haver adaptador)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: cargo test -p flowdesk-core --tests --no-fail-fast --manifest-path src-tauri/Cargo.toml

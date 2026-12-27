@@ -90,6 +90,7 @@ fn moves_and_preserves_identity_in_volume() {
 }
 
 #[test]
+#[cfg(unix)]
 fn copy_path_preserves_content_dates_permissions_and_xattrs() {
     use std::os::unix::fs::PermissionsExt;
     let t = T::new();
@@ -203,6 +204,7 @@ fn ordinary_failure_cleans_only_its_own_temp() {
 }
 
 #[test]
+#[cfg(unix)]
 fn symlinks_are_never_followed() {
     use std::os::unix::fs::symlink;
     let t = T::new();
@@ -238,6 +240,7 @@ fn destination_outside_root_is_refused() {
 }
 
 #[test]
+#[cfg(unix)]
 fn unwritable_destination_leaves_source() {
     use std::os::unix::fs::PermissionsExt;
     let t = T::new();

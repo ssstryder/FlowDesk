@@ -68,6 +68,7 @@ impl Engine {
             return err("path_forbidden", "pasta de backups");
         }
         let dir = if real.file_name().is_some_and(|n| n == BACKUP_FOLDER) { real } else { real.join(BACKUP_FOLDER) };
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut new = std::fs::DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut new, 0o700);
