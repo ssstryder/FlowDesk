@@ -3,6 +3,7 @@ mod common;
 use common::Env;
 use flowdesk_core::database::{Db, integrity_ok, version_of};
 use rusqlite::Connection;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -195,6 +196,7 @@ fn scheduled_backup_decides_by_name_and_ignores_broken_copies() {
     assert_eq!(autos(&e), have);
 }
 #[test]
+#[cfg(unix)]
 fn a_failed_automatic_backup_warns_once_and_leaves_nothing_behind() {
     let e = Env::new();
     e.settings(|s| s.data.backup_frequency = "daily".into());
@@ -423,6 +425,7 @@ fn two_macs_can_share_a_backup_folder() {
     assert!(mine.iter().any(|x| x.automatic && !x.other_mac && x.id.ends_with(&first[18..])) && mine.iter().any(|x| x.id == theirs.id && x.other_mac), "{mine:?}");
 }
 #[test]
+#[cfg(unix)]
 fn backups_are_private_to_the_user() {
     let e = Env::new();
     e.engine.set_backup_folder(Some(&e.p("out"))).unwrap();

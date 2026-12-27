@@ -122,6 +122,7 @@ fn tar_links_are_refused_and_seven_zip_works() {
 }
 
 #[test]
+#[cfg(unix)]
 fn preview_is_limited_to_authorized_files() {
     use std::os::unix::fs::symlink;
     let e = Env::new();
@@ -226,12 +227,14 @@ fn instant_monitoring_organizes_once_and_never_loops() {
     e.engine.stop_watcher();
 }
 /// Força a verificação periódica e dá-lhe tempo para organizar o que encontrar.
+#[cfg(unix)]
 fn rescan(e: &Env) {
     e.engine.rescan_now();
     std::thread::sleep(Duration::from_secs(5));
     assert!(until(5, || e.engine.tasks.active() == 0));
 }
 #[test]
+#[cfg(unix)]
 fn periodic_rescan_leaves_existing_files_alone_but_finds_missed_ones() {
     let e = Env::new();
     let l = e.location();
@@ -290,6 +293,7 @@ fn periodic_rescan_leaves_existing_files_alone_but_finds_missed_ones() {
     e.engine.stop_watcher();
 }
 #[test]
+#[cfg(unix)]
 fn monitoring_leaves_existing_subfolder_files_alone() {
     let e = Env::new();
     let l = e.location();

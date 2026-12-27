@@ -2,10 +2,13 @@
 mod common;
 use common::*;
 use flowdesk_core::classifier::content;
+#[cfg(unix)]
 use flowdesk_core::space::{SpaceItem, SpaceOverview};
 use image::{DynamicImage, Rgb, RgbImage};
+#[cfg(unix)]
 use std::path::Path;
 
+#[cfg(unix)]
 const MB: usize = 1 << 20;
 
 fn photo(seed: f32, w: u32, h: u32) -> DynamicImage {
@@ -111,6 +114,7 @@ fn video_duration_comes_from_the_header() {
 }
 
 #[test]
+#[cfg(unix)]
 fn backup_folder_is_chosen_by_the_user_and_falls_back_safely() {
     let e = Env::new();
     let own = |p: &str| p.starts_with(&*e.p("data").to_string_lossy());
@@ -145,11 +149,13 @@ fn backup_folder_is_chosen_by_the_user_and_falls_back_safely() {
     assert!(e.p("out/longe/meu.db").exists());
 }
 
+#[cfg(unix)]
 fn scan(e: &Env, root: &Path) -> SpaceOverview {
     let t = e.wait(&e.engine.scan_space_at(root).unwrap());
     assert_eq!(t.state, "completed", "{t:?}");
     e.engine.space_overview().unwrap().unwrap()
 }
+#[cfg(unix)]
 fn level(e: &Env, o: &SpaceOverview, path: &str) -> Vec<SpaceItem> {
     let mut id = 0;
     for part in path.split('/').filter(|p| !p.is_empty()) {
@@ -157,11 +163,13 @@ fn level(e: &Env, o: &SpaceOverview, path: &str) -> Vec<SpaceItem> {
     }
     e.engine.space_level(&o.scan_id, id).unwrap().items
 }
+#[cfg(unix)]
 fn named<'a>(v: &'a [SpaceItem], n: &str) -> &'a SpaceItem {
     v.iter().find(|i| i.name == n).unwrap_or_else(|| panic!("{n}: {v:#?}"))
 }
 
 #[test]
+#[cfg(unix)]
 fn space_map_measures_without_following_links_or_counting_twice() {
     let e = Env::new();
     e.file("home/Movies/grande.mov", vec![1u8; 12 * MB]);
@@ -184,6 +192,7 @@ fn space_map_measures_without_following_links_or_counting_twice() {
 }
 
 #[test]
+#[cfg(unix)]
 fn space_suggests_what_can_be_cleaned_and_only_trashes_what_is_safe() {
     let e = Env::new();
     let old = |p: &str, mb: usize, days: u64| age(&e.file(p, vec![1u8; mb * MB]), days * 86_400);
